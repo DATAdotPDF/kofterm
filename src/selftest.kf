@@ -375,13 +375,39 @@ Int runSelftest() {
     rep.check(s.expect("FIM_2", 60000), "300 mil linhas de saída", "não terminou em 60 s")
     s.send("echo VIVO_$((40+2))\r")
     rep.check(s.expect("VIVO_42", 10000), "responde depois da saída grande", "sem resposta")
-    // 6. lixo binário
-    s.send("head -c 300000 /dev/urandom; echo; echo VIVO_$((40+3))\r")
-    rep.check(s.expect("VIVO_43", 60000), "300 KB de lixo binário", "sem resposta depois do lixo")
-    // o lixo pode ter ligado a tela alternativa ou uma região de rolagem; ESC c (reset total)
-    // passa pelo emulador (o "reset >/dev/null" de antes não chegava nele)
-    s.send("printf '\\033c'; echo VIVO_$((40+4))\r")
-    s.expect("VIVO_44", 15000)
+    // 6. lixo binário: cinco sorteios e três finais que escondem o texto seguinte (título de
+    // janela e DCS sem fim, letras de desenho). A resposta só é procurada depois do prompt, que
+    // desfaz isso, e de ESC c (reset total). O Enter antes descarta o que o terminal tenha
+    // respondido a um pedido no meio do lixo; por isso também há mais de uma tentativa.
+    var junk = listOf<String>()
+    var j = 0
+    while (j < 5) {
+        junk.add("head -c 60000 /dev/urandom")
+        j = j + 1
+    }
+    junk.add("printf '\\033]0;sem fim'")
+    junk.add("printf '\\033Psem fim'")
+    junk.add("printf '\\033(0'")
+    var survived = ""
+    j = 0
+    while (j < junk.size && survived.length() == 0) {
+        s.send(junk.get(j) + "; echo\r")
+        var alive = false
+        var tries = 0
+        while (!alive && tries < 4) {
+            s.settle(400)
+            s.send("\r")
+            s.settle(100)
+            s.send("printf '\\033c'; echo VIVO_$((500+" + j + "))\r")
+            alive = s.expect("VIVO_50" + j, 8000)
+            tries = tries + 1
+        }
+        if (!alive) {
+            survived = "sem resposta depois de: " + junk.get(j)
+        }
+        j = j + 1
+    }
+    rep.check(survived.length() == 0, "300 KB de lixo binário", survived)
     // 7. marcador imitado (formato antigo, sem o token): as teclas continuam indo para o read
     s.send("printf '\\033]7770;0;1000;/tmp\\007'; read -r x; echo LIDO_$((1+4))\r")
     s.settle(800)
