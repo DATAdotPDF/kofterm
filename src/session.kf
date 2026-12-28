@@ -1303,6 +1303,30 @@ class Session {
 
     // ---------- teclas ----------
 
+    // Todas as teclas que chegaram juntas. Letras seguidas entram em blocos: cada insercao copia
+    // a linha inteira, e uma linha colada de 7 mil letras custava 7 mil copias (segundos).
+    onKeys(List<Key> ks) {
+        var i = 0
+        while (i < ks.size) {
+            var k = ks.get(i)
+            onKey(k)
+            i = i + 1
+            if (k.kind != K.CHAR || !editing || tab.open || searching || picking) {
+                continue
+            }
+            while (i < ks.size && ks.get(i).kind == K.CHAR) {
+                var run = ""
+                var n = 0
+                while (n < 64 && i < ks.size && ks.get(i).kind == K.CHAR) {
+                    run = run + codepointToString(ks.get(i).code)
+                    n = n + 1
+                    i = i + 1
+                }
+                ed.insert(run)
+            }
+        }
+    }
+
     onKey(Key k) {
         if (k.kind == K.CPR) {
             return // resposta antiga de posicao do cursor: o emulador ja sabe onde esta
@@ -1346,6 +1370,11 @@ class Session {
             toggleMouse()
             needRender = true
             return
+        }
+        // estas teclas usam o que esta na tela (sugestao, receita, busca): com letras ainda por
+        // desenhar, a sugestao seria a da linha de antes
+        if (needRender && (kind == K.TAB || kind == K.RIGHT || kind == K.WORD_RIGHT || kind == K.ENTER && (recipeMode() || searching || picking))) {
+            flushRender()
         }
         if (searching && searchKey(kind)) {
             needRender = true

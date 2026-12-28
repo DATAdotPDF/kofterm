@@ -418,7 +418,7 @@ Int runSelftest() {
     s.send("\r")
     rep.check(!s.expect("CORTADA_4", 1500), "linha longa demais não roda pela metade", "o começo do comando rodou")
     s.send("\u0015echo VIVO_$((40+8))\r")
-    rep.check(s.expect("VIVO_48", 10000), "linha mais alta que a tela", "o KofTerm caiu")
+    rep.check(s.expect("VIVO_48", 10000), "linha mais alta que a tela", "o KofTerm caiu ou demorou mais de 10 s")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")

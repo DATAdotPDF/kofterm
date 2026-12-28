@@ -526,40 +526,41 @@ Risk riskMax(Risk a, Risk b) {
 
 // Separa a linha nos operadores ; && || | & (fora de aspas).
 List<String> riskSegments(String line) {
+    // recorta os trechos da propria linha: juntar letra por letra numa String custa o quadrado do
+    // tamanho, e uma linha colada de 7 mil letras travava a tela por segundos
     var out = listOf<String>()
-    var cur = ""
-    var quote = ""
+    var start = 0
+    var quote = 0
     var i = 0
-    while (i < line.length()) {
-        var c = modelAt(line, i)
-        if (quote.length() > 0) {
+    var n = line.length()
+    while (i < n) {
+        var c = line.charAt(i) as Int
+        if (quote != 0) {
             if (c == quote) {
-                quote = ""
+                quote = 0
             }
-            cur = cur + c
-        } else if (c == "'" || c == "\"") {
+        } else if (c == 39 || c == 34) { // ' e "
             quote = c
-            cur = cur + c
-        } else if (c == ";" || c == "|" || c == "&") {
+        } else if (c == 59 || c == 124 || c == 38) { // ; | &
             // "2>&1" e ">&" são redirecionamentos, não separadores
-            if (c == "&" && cur.endsWith(">")) {
-                cur = cur + c
-            } else {
-                if (cur.trim().length() > 0) {
-                    out.add(cur)
+            if (!(c == 38 && i > start && line.charAt(i - 1) as Int == 62)) {
+                var part = line.substring(start, i)
+                if (part.trim().length() > 0) {
+                    out.add(part)
                 }
-                cur = ""
-                if (i + 1 < line.length() && modelAt(line, i + 1) == c) {
+                if (i + 1 < n && line.charAt(i + 1) as Int == c) {
                     i = i + 1
                 }
+                start = i + 1
             }
-        } else {
-            cur = cur + c
         }
         i = i + 1
     }
-    if (cur.trim().length() > 0) {
-        out.add(cur)
+    if (start < n) {
+        var last = line.substring(start, n)
+        if (last.trim().length() > 0) {
+            out.add(last)
+        }
     }
     return out
 }

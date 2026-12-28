@@ -199,10 +199,12 @@ main() {
                         kill(child.pid, Sys.SIGHUP)
                         running = false
                     } else if (session.editing) {
-                        for (var k in keys.decode(toList(buf, n))) {
-                            session.onKey(k)
+                        session.onKeys(keys.decode(toList(buf, n)))
+                        // texto colado chega em pedacos: desenha quando nao ha mais nada esperando
+                        buffer.poke32(fds + 4L, Sys.POLLIN)
+                        if (ppoll(fds, 1L, noWait, 0L) <= 0) {
+                            session.flushRender()
                         }
-                        session.flushRender()
                     } else {
                         writeAll(child.master, buf, n)
                     }
