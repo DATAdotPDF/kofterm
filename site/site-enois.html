@@ -120,7 +120,6 @@ p { max-width: 40em; }
 .steps p { margin: 0; color: var(--muted); font-size: 16px; }
 pre.code { position: relative; margin: 0; padding: 18px 20px; overflow-x: auto; background: var(--term-bg); color: var(--term-text); border-radius: 10px; font: 15px/1.7 var(--mono); }
 pre.code .pr { color: #e7a44a; user-select: none; }
-pre.code .cm { color: #8a95ab; }
 .copy { position: absolute; top: 10px; right: 10px; padding: 6px 12px; font-size: 14px; background: #f2ede1; color: #1f2633; border-color: #ddd5c3; }
 .contrib-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
 
@@ -296,14 +295,14 @@ ver ip resumido
         <h2>Três passos, <em>um terminal.</em></h2>
       </div>
       <div class="steps">
-        <div><i>01</i><h3>Clone</h3><p>Linux x86_64 com Bash.</p></div>
-        <div><i>02</i><h3>Instale</h3><p>O instalador verifica o KOF.</p></div>
+        <div><i>01</i><h3>Baixe</h3><p>Na página de <a href="https://github.com/DATAdotPDF/kofterm/releases/latest">Releases</a>, em Assets, baixe o arquivo <code>.tar.gz</code> e o <code>SHA256SUMS</code>. Não precisa de git.</p></div>
+        <div><i>02</i><h3>Instale</h3><p>Copie o comando do <a href="./#instalar">passo a passo</a> e cole no terminal, na pasta de downloads.</p></div>
         <div><i>03</i><h3>Use</h3><p>Execute <code>kofterm</code>.</p></div>
       </div>
-<pre class="code"><button class="btn copy" type="button" data-copy>copiar</button><span class="pr">$ </span>git clone https://github.com/DATAdotPDF/kofterm
+<p style="margin:0 0 12px">Se você usa git, também pode instalar pelo código:</p>
+<pre class="code"><button class="btn copy" type="button" data-copy>copiar</button><span class="pr">$ </span>git clone https://github.com/DATAdotPDF/kofterm.git
 <span class="pr">$ </span>cd kofterm &amp;&amp; ./install.sh
-<span class="pr">$ </span>kofterm
-<span class="cm"># sem o KOF: baixe a release pronta em github.com/DATAdotPDF/kofterm/releases</span></pre>
+<span class="pr">$ </span>kofterm</pre>
     </div>
   </section>
 
