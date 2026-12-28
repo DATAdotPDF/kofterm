@@ -59,6 +59,7 @@ extern "libc.so.6" forkpty(Long amaster, Long name, Long termp, Long winp): Int
 extern "libc.so.6" execvp(Long file, Long argv): Int
 extern "libc.so.6" waitpid(Int pid, Long status, Int options): Int
 extern "libc.so.6" kill(Int pid, Int sig): Int
+extern "libc.so.6" getpid(): Int
 extern "libc.so.6" _exit(Int code): void
 
 extern "libc.so.6" sigemptyset(Long set): Int

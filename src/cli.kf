@@ -207,8 +207,13 @@ Int runUninstall(List<String> args) {
     var home = getenv("HOME")
     unlink(home + "/.local/bin/kofterm")
     unlink(dir + "/kofterm")
-    unlink(dir + "/bashrc")
+    unlink(dir + "/bashrc") // ate a 0.9.1; agora cada janela tem os seus
     unlink(dir + "/bashrc-login")
+    for (var f in listFiles(dir, "")) {
+        if (f.startsWith(dir + "/janela-")) {
+            unlink(f)
+        }
+    }
     unlink(dir + "/origem")
     for (var sub in listOf("index", "corpus", "recipes", "datasets/contrib")) {
         for (var f in listFiles(dir + "/" + sub, "")) {

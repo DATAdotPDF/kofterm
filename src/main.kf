@@ -43,15 +43,17 @@ main() {
     winsizeGet(Sys.STDOUT, ws)
 
     var dir = dataDir()
-    var rcPath = dir + "/bashrc"
     // token sorteado: so o bashrc do kofterm (pasta 0700) sabe escrever o marcador de prompt
     var token = randomToken()
     if (token.length() == 0) {
         println("kofterm: nao consegui ler /dev/urandom")
         process.exit(1)
     }
+    cleanDeadWindows(dir)
+    var rcPath = windowFile(dir, token, "bashrc")
+    var loginPath = windowFile(dir, token, "login") // para sudo -i (comeca em ~)
     saveFile(rcPath, shellRc(dir, false, token))
-    saveFile(dir + "/bashrc-login", shellRc(dir, true, token)) // para sudo -i (comeca em ~)
+    saveFile(loginPath, shellRc(dir, true, token))
 
     // Sinais bloqueados ANTES do fork: nenhum chega no meio da preparacao.
     var sfd = sigOpen()
@@ -259,6 +261,8 @@ main() {
     } finally {
         session.shutdown()
         unlink(latePath)
+        unlink(rcPath)
+        unlink(loginPath)
         ttyRestore(Sys.STDIN, saved)
     }
 

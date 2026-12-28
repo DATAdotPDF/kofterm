@@ -268,7 +268,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | N.1 ★ | `exit` | A tela de **antes** de abrir o KofTerm volta (como no vim) | |
 | N.2 | Feche a janela com o KofTerm aberto; abra outra e rode `stty -a \| head -3` | Nada estranho; `pgrep -a kofterm` não mostra processos esquecidos | |
 | N.3 | No terminal de fora: `kofterm < /dev/null` | Mensagem "a entrada padrão não é um terminal", sem travar | |
-| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "27 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
+| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "28 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
 | N.5 | Num KofTerm aberto **depois** de instalar a 0.7 (feche e abra de novo): `printf '\033]7770;0;1000;/tmp\007'; read -r x`, digite `teste456` e Enter; depois `grep -cx teste456 ~/.local/share/kofterm/history` | O `read` termina normalmente e o grep mostra `0` (um marcador falso não captura o que você digita). O `-x` conta só linhas iguais a `teste456`, não a própria linha do grep | |
 
 ## P. Instalação (opcional, no fim)
@@ -328,6 +328,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | U.3 | Dentro do `tmux`, abra e feche o `nano` | As letras do prompt continuam normais | |
 | U.4 | `? quero o htop` | A sugestão em cinza mostra como instalar o htop | |
 | U.5 ★ | `sudo -i` e repita o U.1; depois `exit` | O mesmo resultado, agora como root | |
+| U.6 ★ | Abra duas janelas do KofTerm e, na primeira, rode `sudo -i` | A coluna e as sugestões continuam funcionando como root | |
 
 ## Q. Impressões gerais (texto livre)
 

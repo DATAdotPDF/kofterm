@@ -369,6 +369,23 @@ Int runSelftest() {
     unlink(rcFile)
     unlink(bindErr)
 
+    // 4c. um shell aberto dentro da janela (bash, sudo -i) ainda e reconhecido quando outra janela
+    // abriu depois dela: o preparo dos dois shells tem de ser o mesmo
+    s = stStart(exe, home)
+    var other = stStart(exe, home)
+    s.send("export A=\"$(declare -f __kofterm_late | cksum)\"; bash\r")
+    s.settle(800)
+    s.send("[ \"$SHLVL\" -gt 1 ] && [ \"$A\" = \"$(declare -f __kofterm_late | cksum)\" ] && echo VIVO_$((40+10))\r")
+    rep.check(s.expect("VIVO_50", 5000), "duas janelas: cada uma com o seu preparo", "a janela nova trocou o preparo da antiga")
+    other.send("exit\r")
+    other.waitExit(10000)
+    other.finish()
+    s.send("exit\r")
+    s.settle(300)
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+
     // 5 a 12 numa sessão só
     s = stStart(exe, home)
     // 4c. desenho de linhas que ficou ligado (ESC ( 0 e SO, em base64) não estraga o prompt

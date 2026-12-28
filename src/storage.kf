@@ -329,14 +329,39 @@ List<String> commandArgs() {
 // avisa o KofTerm ("?"), le tudo ate a resposta (o byte 30) e devolve o texto em hexadecimal
 // ("="). O KofTerm o digita de novo, na linha de comando.
 String lateFlag(String dir, String token) {
-    return dir + "/tarde-" + token.substring(0, 8)
+    return windowFile(dir, token, "tarde")
+}
+
+// Arquivos de uma janela aberta: bashrc, login (sudo -i) e tarde. Cada janela tem os seus porque o
+// token esta dentro deles: com um arquivo so, a janela nova trocava o token e o `sudo -i` ou o
+// `bash` aberto depois na antiga ficava sem sugestoes nem coluna.
+String windowFile(String dir, String token, String kind) {
+    return dir + "/janela-" + getpid() + "-" + token.substring(0, 8) + "." + kind
+}
+
+// Apaga os arquivos de janelas que nao existem mais (o KofTerm foi morto sem poder limpar).
+cleanDeadWindows(String dir) {
+    var start = dir + "/janela-"
+    for (var f in listFiles(dir, "")) {
+        if (f.startsWith(start)) {
+            var pid = 0
+            var i = start.length()
+            while (i < f.length() && f.charAt(i) >= '0' && f.charAt(i) <= '9' && pid < 100000000) {
+                pid = pid * 10 + (f.charAt(i) as Int) - 48
+                i = i + 1
+            }
+            if (pid > 0 && kill(pid, 0) != 0) {
+                unlink(f)
+            }
+        }
+    }
 }
 
 String shellRc(String dir, Boolean login, String token) {
     var esc = "\u001b"
     var bel = "\u0007"
-    var rc = dir + "/bashrc"
-    var rcLogin = dir + "/bashrc-login"
+    var rc = windowFile(dir, token, "bashrc")
+    var rcLogin = windowFile(dir, token, "login")
     var extra = ""
     if (login) {
         extra = "cd ~\n" // sudo -i comeca na pasta do root
