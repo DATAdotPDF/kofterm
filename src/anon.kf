@@ -12,7 +12,7 @@ class Anonymizer {
     List<String> vocab = listOf<String>()
 
     addVocab(String w) {
-        var t = w.trim()
+        var t = trimmed(w)
         if (t.length() > 0 && !t.startsWith(";") && !known(t)) {
             vocab.add(t)
         }
@@ -29,7 +29,7 @@ class Anonymizer {
 
     // Linha anonimizada, ou "" se estiver vazia ou parecer conter um segredo.
     String line(String raw) {
-        if (raw.trim().length() == 0 || isSecret(raw)) {
+        if (trimmed(raw).length() == 0 || isSecret(raw)) {
             return ""
         }
         var out = ""
@@ -131,7 +131,7 @@ class Anonymizer {
 
     // Validador do CI: "" se a linha do arquivo .kofdata esta ok, senao o motivo.
     String check(String fileLine) {
-        var l = fileLine.trim()
+        var l = trimmed(fileLine)
         if (l.length() == 0 || l.startsWith("#")) {
             return ""
         }

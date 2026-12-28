@@ -27,7 +27,7 @@ class Brain {
         var prev = ""
         var feats = ""
         for (var raw in lines) {
-            var line = raw.trim()
+            var line = trimmed(raw)
             if (line.startsWith(";")) {
                 continue
             }
@@ -35,7 +35,7 @@ class Brain {
                 prev = ""
                 feats = ""
             } else if (line.startsWith("@ ")) {
-                feats = line.substring(2, line.length()).trim()
+                feats = trimmed(line.substring(2, line.length()))
             } else {
                 model.observe(prev, line, feats, 2)
                 prev = line
@@ -114,8 +114,8 @@ class Brain {
 
     loadKnown() {
         for (var w in loadLines(findShared(dataDir(), "corpus/commands.txt"))) {
-            if (!w.startsWith(";") && w.trim().length() > 1) {
-                known.add(w.trim())
+            if (!w.startsWith(";") && trimmed(w).length() > 1) {
+                known.add(trimmed(w))
             }
         }
         for (var e in index.entries) {
@@ -160,7 +160,7 @@ class Brain {
     // Enter: o comando foi enviado; o codigo de saida chega no proximo prompt.
     commandSent(String line, String feats) {
         // linha com segredo (ou começando com espaço) não ensina o modelo nem vai para o events
-        pendingCmd = line.trim()
+        pendingCmd = trimmed(line)
         if (privateLine(line)) {
             pendingCmd = ""
         }
@@ -215,7 +215,7 @@ class Brain {
         if (lastStatus != 127) {
             return ""
         }
-        var pkg = index.packageFor(commandName(lastCmd.trim()))
+        var pkg = index.packageFor(commandName(trimmed(lastCmd)))
         if (pkg.length() == 0) {
             return ""
         }
@@ -287,7 +287,7 @@ class Brain {
         var best = ""
         for (var o in must(e).options) {
             for (var n in splitOn(o.names, ",")) {
-                var name = n.trim()
+                var name = trimmed(n)
                 if (name.length() > tok.length() && name.startsWith(tok)) {
                     if (best.length() == 0 || name.length() < best.length()) {
                         best = name

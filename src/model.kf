@@ -29,7 +29,7 @@ String tr(String pt, String en) {
 
 // O conteudo do arquivo `lang` ("en" ou "pt") vira a escolha; qualquer outra coisa e portugues.
 setLang(List<String> lines) {
-    Lang.en = lines.size > 0 && lines.get(0).trim() == "en"
+    Lang.en = lines.size > 0 && trimmed(lines.get(0)) == "en"
 }
 
 // O indice do idioma escolhido (relativo a pasta dos arquivos compartilhados).
@@ -194,7 +194,7 @@ class Model {
 
     // Um comando foi executado: `prev` e a linha anterior, `feats` as caracteristicas da pasta.
     observe(String prev, String line, String feats, Int weight) {
-        var l = line.trim()
+        var l = trimmed(line)
         if (l.length() == 0 || l.length() > 300) {
             return
         }
@@ -207,7 +207,7 @@ class Model {
         seq = seq + 1
         bump(lineCount, l, weight)
         lastSeen.put(l, seq)
-        var p = prev.trim()
+        var p = trimmed(prev)
         if (p.length() > 0) {
             bump(trans, p + sep() + l, weight)
         }
@@ -240,7 +240,7 @@ class Model {
     }
 
     Int score(String line, String prev, String feats) {
-        var s = count(lineCount, line) + 3 * count(trans, prev.trim() + sep() + line)
+        var s = count(lineCount, line) + 3 * count(trans, trimmed(prev) + sep() + line)
         var w = commandName(line)
         for (var f in splitWords(feats, ",")) {
             s = s + 2 * count(featWord, f + sep() + w)
@@ -253,7 +253,7 @@ class Model {
 
     // A melhor linha completa que comeca com `prefix` (sem o prefixo), ou "".
     String completeLine(String prefix, String prev, String feats) {
-        if (prefix.trim().length() == 0) {
+        if (trimmed(prefix).length() == 0) {
             return ""
         }
         var best = ""
@@ -275,7 +275,7 @@ class Model {
 
     // Linha vazia: o comando que costuma vir depois de `prev` (visto pelo menos 2 vezes).
     String nextLine(String prev, String feats) {
-        var p = prev.trim()
+        var p = trimmed(prev)
         if (p.length() == 0) {
             return ""
         }
@@ -397,7 +397,7 @@ String caseFix(Model m, String w, List<String> known) {
 
 // Correcao para a linha vazia depois de um erro: "sudo <comando>" ou o nome corrigido.
 String fixLine(Model m, String prev, Int status, String outputLower, List<String> known) {
-    var p = prev.trim()
+    var p = trimmed(prev)
     if (p.length() == 0 || status == 0) {
         return ""
     }
@@ -545,7 +545,7 @@ List<String> riskSegments(String line) {
             // "2>&1" e ">&" são redirecionamentos, não separadores
             if (!(c == 38 && i > start && line.charAt(i - 1) as Int == 62)) {
                 var part = line.substring(start, i)
-                if (part.trim().length() > 0) {
+                if (trimmed(part).length() > 0) {
                     out.add(part)
                 }
                 if (i + 1 < n && line.charAt(i + 1) as Int == c) {
@@ -558,7 +558,7 @@ List<String> riskSegments(String line) {
     }
     if (start < n) {
         var last = line.substring(start, n)
-        if (last.trim().length() > 0) {
+        if (trimmed(last).length() > 0) {
             out.add(last)
         }
     }
@@ -568,7 +568,7 @@ List<String> riskSegments(String line) {
 // Palavras do trecho, sem as aspas em volta.
 List<String> riskWords(String seg) {
     var out = listOf<String>()
-    for (var w in splitWords(seg.trim(), " ")) {
+    for (var w in splitWords(trimmed(seg), " ")) {
         var v = w
         if (v.length() >= 2 && (v.startsWith("'") && v.endsWith("'") || v.startsWith("\"") && v.endsWith("\""))) {
             v = v.substring(1, v.length() - 1)
@@ -974,6 +974,20 @@ String commandName(String line) {
 }
 
 // Separa por `sep` e descarta pedacos vazios.
+// Sem os espacos das pontas. O trim() do KOF nativo le um registrador sem valor quando o texto e
+// vazio ou so tem espacos: no 0.6.6 "   ".trim() encerra o programa, no 0.8.1 "".trim() tambem
+// (corrigido no 0.9.0).
+String trimmed(String s) {
+    var i = 0
+    while (i < s.length()) {
+        if (s.charAt(i) as Int > 32) {
+            return s.trim()
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 List<String> splitWords(String s, String sep) {
     var out = listOf<String>()
     var start = 0
@@ -1246,4 +1260,12 @@ test "sl vira ls, nao nl (desempate pelo uso)" {
     m.observe("", "ls -la", "", 0)
     m.observe("ls -la", "ls", "", 0)
     assert(fixLine(m, "sl", 127, "", listOf("nl", "ls")) == "ls", "ls e mais usado")
+}
+
+test "trimmed aceita texto vazio e so de espacos" {
+    assert(trimmed("") == "", "vazio")
+    assert(trimmed(" ") == "", "um espaco")
+    assert(trimmed("     ") == "", "so espacos")
+    assert(trimmed("  ls -la ") == "ls -la", "com texto")
+    assert(trimmed("ls") == "ls", "sem espacos")
 }

@@ -6,7 +6,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [0.9.2] - 28/12/2026
 
-Eleven problems fixed after a long stress test, now also tested on six Linux systems.
+Twelve problems fixed after a long stress test, now also tested on six Linux systems.
 
 ### Fixed
 - With oh-my-bash (or any `~/.bashrc` that calls `bind`), KofTerm opened with several `bind: warning: line editing not enabled` lines. `bind` now does nothing while `~/.bashrc` loads and works as usual afterwards. Reported by Cesar Brod ([#9](https://github.com/DATAdotPDF/kofterm/issues/9))
@@ -18,7 +18,8 @@ Eleven problems fixed after a long stress test, now also tested on six Linux sys
 - Long links in the index were cut and pointed to a page that does not exist. They now continue on the next line
 - Text typed at the very moment a full-screen program such as vim closed stayed hidden and was joined to the next command. It now goes back to the command line, as in plain Bash
 - With two KofTerm windows open, a `sudo -i`, `sudo -s` or `bash` started in the older one had no suggestions and no index column, and text typed while a program closed could be lost. Each window now has its own setup file, removed when it closes
-- Pasting a very long line froze the screen for seconds. 7,000 letters now take 0.2 s of processor time instead of 2.3 s
+- Pasting a very long line froze the screen for seconds. In the same test, 7,000 letters went from 2.3 s to 0.24 s of processor time; inside tmux with the index column open they take about 1.5 s
+- A text with only spaces could close KofTerm by chance, because `trim()` in KOF 0.6.6 reads an unset register in that case. KofTerm now checks for it first. It was not seen in use, only in a small test program
 - `./install.sh` failed with a linker error on a fresh Ubuntu, Debian or Fedora, after downloading KOF. It now checks the build tools first and says which packages to install
 
 ### Added

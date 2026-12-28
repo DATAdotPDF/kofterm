@@ -26,7 +26,7 @@ class Entry {
     Opt? option(String flag) {
         for (var o in options) {
             for (var n in splitOn(o.names, ",")) {
-                if (n.trim() == flag) {
+                if (trimmed(n) == flag) {
                     return o
                 }
             }
@@ -42,12 +42,12 @@ class CommandIndex {
         var cur = Entry()
         var has = false
         for (var raw in lines) {
-            var line = raw.trim()
+            var line = trimmed(raw)
             if (line.length() < 2 || line.startsWith(";")) {
                 continue
             }
             var tag = line.substring(0, 1)
-            var body = line.substring(1, line.length()).trim()
+            var body = trimmed(line.substring(1, line.length()))
             if (tag == "#") {
                 if (has) {
                     entries.add(cur)
@@ -58,10 +58,10 @@ class CommandIndex {
             } else if (tag == ">") {
                 cur.summary = body
             } else if (tag == "-") {
-                cur.options.add(Opt(beforeLast(body, " | ").trim(), afterLast(body, " | ").trim()))
+                cur.options.add(Opt(trimmed(beforeLast(body, " | ")), trimmed(afterLast(body, " | "))))
             } else if (tag == "$") {
                 // o comando do exemplo pode ter pipe; a explicacao vem depois do ULTIMO " | "
-                cur.examples.add(Example(beforeLast(body, " | ").trim(), afterLast(body, " | ").trim()))
+                cur.examples.add(Example(trimmed(beforeLast(body, " | ")), trimmed(afterLast(body, " | "))))
             } else if (tag == "@") {
                 cur.links.add(body)
             } else if (tag == "!") {
@@ -101,7 +101,7 @@ class CommandIndex {
     // Busca para a aba: primeiro os nomes que comecam com a consulta, depois os que contem
     // a consulta no nome ou no resumo. Consulta vazia: tudo, na ordem do arquivo.
     List<Entry> search(String query) {
-        var q = query.trim().toLowerCase()
+        var q = trimmed(query).toLowerCase()
         if (q.length() == 0) {
             return entries
         }
@@ -154,7 +154,7 @@ class CommandIndex {
             }
         }
         for (var w in splitOn(line, " ")) {
-            var t = w.trim()
+            var t = trimmed(w)
             if (t.startsWith("/") || t.startsWith("~/")) {
                 var path = find(t)
                 if (path == null && t.endsWith("/") && t.length() > 1) {
@@ -256,7 +256,7 @@ List<String> prefixWords(String line) {
     var inPrefix = false
     var expectValue = false
     for (var w in splitOn(lastSegment(line), " ")) {
-        var t = w.trim()
+        var t = trimmed(w)
         if (t.length() == 0) {
             continue
         }
@@ -285,7 +285,7 @@ List<String> commandWords(String line) {
     var started = false
     var seen = 0
     for (var w in splitOn(lastSegment(line), " ")) {
-        var t = w.trim()
+        var t = trimmed(w)
         if (t.length() == 0) {
             continue
         }

@@ -65,12 +65,12 @@ class RecipeBook {
         var cur = Recipe()
         var has = false
         for (var raw in lines) {
-            var line = raw.trim()
+            var line = trimmed(raw)
             if (line.length() < 2 || line.startsWith(";")) {
                 continue
             }
             var tag = line.substring(0, 1)
-            var body = line.substring(1, line.length()).trim()
+            var body = trimmed(line.substring(1, line.length()))
             if (tag == "#") {
                 if (has) {
                     recipes.add(cur)

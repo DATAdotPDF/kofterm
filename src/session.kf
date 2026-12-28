@@ -490,7 +490,7 @@ class Session {
                 }
                 if (recipeHits.size > 0) {
                     ghost = "  → " + recipeHits.get(0).command
-                } else if (recipeQuery().trim().length() > 0) {
+                } else if (trimmed(recipeQuery()).length() > 0) {
                     ghost = tr("  (nenhuma receita ainda · F1 busca no índice)", "  (no recipe yet · F1 searches the index)")
                 } else {
                     ghost = tr("  diga o que quer fazer, ex.: instalar o htop", "  say what you want to do, e.g. install htop")
@@ -683,7 +683,7 @@ class Session {
 
     // TAB sem sugestao: se o nome pode ser mais de um arquivo, abre a lista para escolher.
     Boolean startPick() {
-        if (!ed.atEnd() || ed.line.trim().length() == 0) {
+        if (!ed.atEnd() || trimmed(ed.line).length() == 0) {
             return false
         }
         var tok = lastToken()
@@ -1013,14 +1013,14 @@ class Session {
         }
         // linha vazia depois de "comando nao encontrado": o cinza ja e o comando que instala
         var hint = ""
-        if (ed.line.trim().length() == 0) {
+        if (trimmed(ed.line).length() == 0) {
             hint = brain.installHint()
             if (hint.length() == 0 && brain.lastStatus == 127 && ghost.contains("apt install ")) {
-                hint = ghost.trim() // o pacote que o proprio sistema indicou
+                hint = trimmed(ghost) // o pacote que o proprio sistema indicou
             }
         }
         if (hint.length() > 0) {
-            missingLines(out, commandName(brain.lastCmd.trim()), hint, w)
+            missingLines(out, commandName(trimmed(brain.lastCmd)), hint, w)
             out.add("")
             for (var t in wrapText(tr("TAB coloca o comando na linha; nada roda sem o seu Enter.", "TAB puts the command on the line; nothing runs without your Enter."), w - 1)) {
                 out.add(" " + esc() + "[90m" + t + esc() + "[0m")
@@ -1028,10 +1028,10 @@ class Session {
             return out
         }
         // "EXIT" nao encontrado e o cinza sugere "exit": explica a diferenca entre maiusculas e minusculas
-        if (ed.line.trim().length() == 0 && brain.lastStatus == 127) {
-            var typed = commandName(brain.lastCmd.trim())
+        if (trimmed(ed.line).length() == 0 && brain.lastStatus == 127) {
+            var typed = commandName(trimmed(brain.lastCmd))
             var lower = typed.toLowerCase()
-            if (typed != lower && commandName(ghost.trim()) == lower) {
+            if (typed != lower && commandName(trimmed(ghost)) == lower) {
                 out.add("")
                 for (var t in wrapText(tr("Maiúsculas importam: para o Linux, ", "Case matters: to Linux, ") + typed + tr(" e ", " and ") + lower + tr(" são nomes diferentes, e os comandos quase sempre são em minúsculas. O Caps Lock está ligado?", " are different names, and commands are almost always lowercase. Is Caps Lock on?"), w - 1)) {
                     out.add(" " + esc() + "[1;33m" + t + esc() + "[0m")
@@ -1059,7 +1059,7 @@ class Session {
         var entries = tab.index.entriesForLine(ed.line)
         if (entries.size == 0) {
             out.add("")
-            if (ed.line.trim().length() == 0) {
+            if (trimmed(ed.line).length() == 0) {
                 for (var t in wrapText(tr("Comece a digitar um comando: aqui aparece o que ele faz e o que cada opção significa.", "Start typing a command: here you see what it does and what each option means."), w - 1)) {
                     out.add(" " + esc() + "[90m" + t + esc() + "[0m")
                 }

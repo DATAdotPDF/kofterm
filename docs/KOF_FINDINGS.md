@@ -23,9 +23,16 @@ checagens. O `charAt` ficou muito mais rápido (32 mil letras: de 316 ms para me
 10 → [Kof4j#1259](https://github.com/KofLang/Kof4j/issues/1259).
 Texto enviado: [docs/issues/kof4j-0.9.0-drafts.md](issues/kof4j-0.9.0-drafts.md).
 
-**KOF 0.8.1 (estável mais nova em 28/12/2026): não serve para o KofTerm.** Compila, mas a janela fecha ao
-abrir com falha de segmentação (código 139) e o autoteste dá 12 de 28. Com o 0.9.0 (pré-lançamento), o mesmo
-código passa em 28 de 28, com velocidade e memória iguais às do 0.6.6. Causa não investigada.
+**KOF 0.8.1 (estável mais nova em 28/12/2026):** duas falhas do native impediam o KofTerm de abrir. As duas
+já estão corrigidas no 0.9.0 (pré-lançamento).
+- **Falha ao iniciar qualquer programa** ([Kof4j#1220](https://github.com/KofLang/Kof4j/issues/1220)): `_start` pede memória antes de gravar o fim da pilha, e a
+  coleta lê 4 KB além dela. Um `println("oi")` falhou em 71 de 200 vezes com o ambiente vazio, 35 de 200 com 2.000
+  letras e nenhuma com 4.000. Na Kali, o KofTerm falhou em 61 de 300 aberturas com o ambiente da área de trabalho. Não há contorno no código.
+- **`"".trim()` pede memória até acabar** (§1230 do KOF, corrigido em 26/11/2026): com o texto vazio ou só de espaços, um
+  registrador fica sem valor. No 0.6.6, `"   ".trim()` encerra com falha de segmentação. **Contorno:** `trimmed()`, em
+  `model.kf`. Com ele, o autoteste passa em 28 de 28 no 0.6.6 e, com o ambiente grande, no 0.8.1.
+
+Velocidade e memória do KofTerm são praticamente iguais nos três.
 
 ---
 

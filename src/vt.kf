@@ -1374,7 +1374,7 @@ String vtPastText(Vt v, Int i) {
     for (var c in v.pastRow(i).ch) {
         out = out + c
     }
-    return out.trim()
+    return trimmed(out)
 }
 
 test "saida antiga guarda as ultimas linhas, sem a tela alternativa" {
