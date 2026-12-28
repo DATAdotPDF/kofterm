@@ -93,23 +93,19 @@ main() {
     // o arquivo de eventos também perde o que tiver cara de segredo (gravado por versões antigas)
     var allEvents = loadLines(brain.eventsPath)
     var events = listOf<String>()
-    var keptEvents = ""
     for (var e in allEvents) {
         var parts = splitOn(e, "\u0009")
         if (!privateLine(parts.get(parts.size - 1))) {
             events.add(e)
-            keptEvents = keptEvents + e + "\n"
         }
     }
     if (events.size != allEvents.size) {
-        saveFile(brain.eventsPath, keptEvents)
+        saveLines(brain.eventsPath, events)
     }
     if (events.size == 0) {
         // primeira vez com a Fase 4: aproveita o historico da Fase 2 (sem codigos de saida)
-        var prev = ""
         for (var h in session.hist.items) {
-            brain.model.observe(prev, h, "", 1)
-            prev = h
+            events.add("0\u0009\u0009" + h)
         }
     }
     brain.loadEvents(events)
@@ -123,6 +119,9 @@ main() {
 
     // struct pollfd { int fd; short events; short revents; } x3: stdin, master, signalfd
     var fds = malloc(24L)
+    var noWait = malloc(16L) // timespec zerado
+    buffer.poke64(noWait, 0L)
+    buffer.poke64(noWait + 8L, 0L)
     var buf = malloc(Loop.CHUNK)
     var info = malloc(Sys.SIGINFO_SIZE)
     // o fim da saida do comando (ate 2 KB, em bytes crus) ajuda a sugerir "sudo ..." depois
@@ -140,8 +139,16 @@ main() {
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
             buffer.poke32(fds + 12L, Sys.POLLIN)
             buffer.poke32(fds + 20L, Sys.POLLIN)
-            // sem timeout: dorme ate ter tecla, saida do bash ou sinal
-            var ready = ppoll(fds, 3L, 0L, 0L)
+            // sem timeout: dorme ate ter tecla, saida do bash ou sinal. Enquanto falta reaprender
+            // o passado, nao dorme: sem nada para atender, aprende mais um pouco
+            var wait = 0L
+            if (brain.learning() && session.editing) {
+                wait = noWait
+            }
+            var ready = ppoll(fds, 3L, wait, 0L)
+            if (ready == 0) {
+                brain.learnSome(2)
+            }
             if (ready > 0) {
                 // saida do bash primeiro, para nao atrasar a tela
                 if (buffer.peek8(fds + 14L) != 0) {

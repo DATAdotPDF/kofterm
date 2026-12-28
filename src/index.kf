@@ -400,6 +400,29 @@ List<String> wrapText(String text, Int width) {
     return lines
 }
 
+// Um link maior que a coluna continua na linha de baixo: cortado, ele levaria a uma pagina que
+// nao existe.
+List<String> wrapLink(String link, Int width) {
+    var lines = listOf<String>()
+    var at = 0
+    while (width > 0 && at < link.length()) {
+        var end = at + width
+        if (end > link.length()) {
+            end = link.length()
+        }
+        lines.add(link.substring(at, end))
+        at = end
+    }
+    return lines
+}
+
+test "link comprido continua na linha de baixo" {
+    var l = wrapLink("https://a.org/ls.1.html", 20)
+    assert(l.size == 2 && l.get(0) + l.get(1) == "https://a.org/ls.1.html", "inteiro")
+    assert(wrapLink("https://a.org", 20).size == 1, "curto")
+    assert(wrapLink("https://a.org", 0).size == 0, "sem espaco")
+}
+
 // Corta um texto com cores (ESC [ ... letra) em `n` colunas visiveis; as cores nao contam.
 // Uma linha da coluna mais larga que a coluna passaria da borda e o terminal a quebraria
 // para o comeco da linha de baixo, em cima da area do bash.

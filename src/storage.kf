@@ -25,6 +25,22 @@ saveFile(String path, String content) {
     chmod(path, Sys.MODE_600)
 }
 
+// Grava uma linha por vez: juntar tudo numa String so gasta memoria ao quadrado do tamanho (163 MB
+// para abrir com um historico de 2 mil linhas).
+saveLines(String path, List<String> lines) {
+    var fd = open(path, Sys.O_WRITE_TRUNC, Sys.MODE_600)
+    if (fd < 0) {
+        return
+    }
+    for (var line in lines) {
+        var p = strdup(line + "\n")
+        writeAll(fd, p, strlen(p))
+        free(p)
+    }
+    close(fd)
+    chmod(path, Sys.MODE_600)
+}
+
 appendLine(String path, String line) {
     var fd = open(path, Sys.O_WRITE_APPEND, Sys.MODE_600)
     if (fd < 0) {
@@ -299,6 +315,13 @@ List<String> commandArgs() {
 // arquivo, e o KofTerm deixaria de ver o prompt. As funcoes sudo e bash abaixo abrem esses
 // shells ja com este arquivo; qualquer outro uso de sudo/bash passa direto. A linha digitada
 // continua a mesma (a tela mostra "sudo -i").
+//
+// Antes de cada prompt, ESC ( B e SI voltam as letras normais: um programa morto no meio de um
+// desenho, ou um `cat` de binario, deixaria a linha de comando ilegivel.
+//
+// `bind` configura o readline, que o KofTerm nao usa: cada `bind` do ~/.bashrc (oh-my-bash, fzf)
+// daria um aviso ao abrir. Ele nao faz nada enquanto o ~/.bashrc carrega e volta ao normal
+// depois; se o ~/.bashrc definir um `bind` proprio, o dele fica.
 String shellRc(String dir, Boolean login, String token) {
     var esc = "\u001b"
     var bel = "\u0007"
@@ -319,9 +342,13 @@ String shellRc(String dir, Boolean login, String token) {
         "  esac\n" +
         "}\n" +
         "bash() { if [ $# -eq 0 ]; then command bash --noediting --rcfile \"$__kofterm_rc\" -i; else command bash \"$@\"; fi; }\n" +
+        "bind() { :; }\n" +
+        "__kofterm_bind=$(declare -f bind)\n" +
         "[ -f ~/.bashrc ] && . ~/.bashrc\n" +
+        "[ \"$(declare -f bind)\" = \"$__kofterm_bind\" ] && unset -f bind\n" +
+        "unset -v __kofterm_bind\n" +
         "__kofterm_mark='" + esc + "]7770;" + token + ";$__kofterm_s;$EUID;$PWD" + bel + "'\n" +
-        "__kofterm_pre() { __kofterm_s=$?; }\n" +
+        "__kofterm_pre() { __kofterm_s=$?; printf %s '" + esc + "(B\u000f' >&2; }\n" +
         "__kofterm_hook() {\n" +
         "  if [[ \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" == \"declare -a\"* ]]; then\n" +
         "    [[ \"${PROMPT_COMMAND[0]}\" == __kofterm_pre ]] || PROMPT_COMMAND=(__kofterm_pre \"${PROMPT_COMMAND[@]}\" __kofterm_prompt)\n" +

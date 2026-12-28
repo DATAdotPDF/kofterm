@@ -350,8 +350,26 @@ Int runSelftest() {
     rep.check(s.termRestored(), "bash morto: terminal restaurado", "eco ou modo canônico desligado")
     s.finish()
 
+    // 4b. `bind` no ~/.bashrc (oh-my-bash, fzf) não dá aviso ao abrir e volta ao normal depois
+    var rcFile = home + "/.bashrc"
+    var bindErr = home + "/bind-err"
+    saveFile(rcFile, "bind 'set completion-ignore-case on' 2>\"$HOME/bind-err\"\n")
+    s = stStart(exe, home)
+    s.send("[ -e ~/bind-err ] && [ ! -s ~/bind-err ] && [ \"$(type -t bind)\" = builtin ] && echo VIVO_$((40+7))\r")
+    rep.check(s.expect("VIVO_47", 10000), "bind no ~/.bashrc sem aviso", "o bash avisou ou o bind não voltou ao normal")
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+    unlink(rcFile)
+    unlink(bindErr)
+
     // 5 a 12 numa sessão só
     s = stStart(exe, home)
+    // 4c. desenho de linhas que ficou ligado (ESC ( 0 e SO, em base64) não estraga o prompt
+    s.send("echo GygwDg== | base64 -d\r")
+    s.send("echo vida_$((40+9))\r")
+    rep.check(s.expect("vida_49", 10000), "letras normais depois de um desenho interrompido", "o texto saiu como desenho")
+
     // 5. saída grande
     s.send("seq 1 300000; echo FIM_$((1+1))\r")
     rep.check(s.expect("FIM_2", 60000), "300 mil linhas de saída", "não terminou em 60 s")
@@ -387,6 +405,20 @@ Int runSelftest() {
     rep.check(s.expect("FIM_4", 60000), "60 redimensionamentos durante a saída", "não terminou")
     s.send("echo VIVO_$((40+5))\r")
     rep.check(s.expect("VIVO_45", 10000), "responde depois dos redimensionamentos", "sem resposta")
+    // 8b. linha colada mais alta que a tela (a 0.9.1 caía) e maior que o limite do terminal do
+    // Linux, que cortaria o fim: nada roda e o KofTerm continua vivo
+    var big = "echo CORTADA_$((2+2)) "
+    k = 0
+    while (k < 100) {
+        big = big + "0123456789012345678901234567890123456789012345678901234567890123456789"
+        k = k + 1
+    }
+    s.send(big)
+    s.settle(3000)
+    s.send("\r")
+    rep.check(!s.expect("CORTADA_4", 1500), "linha longa demais não roda pela metade", "o começo do comando rodou")
+    s.send("\u0015echo VIVO_$((40+8))\r")
+    rep.check(s.expect("VIVO_48", 10000), "linha mais alta que a tela", "o KofTerm caiu")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")

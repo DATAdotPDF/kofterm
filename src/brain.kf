@@ -43,17 +43,50 @@ class Brain {
         }
     }
 
+    // Reaprender o passado custa alguns ms por comando: a janela abre logo e learnSome() aprende
+    // um pouco por vez enquanto ninguem digita. So os MAX_BACKLOG mais recentes (o Ctrl+R continua
+    // vendo o historico inteiro).
+    Int MAX_BACKLOG = 1000
+    List<String> backlog = listOf<String>()
+    Int backlogAt = 0
+    String backlogPrev = ""
+
     loadEvents(List<String> lines) {
-        var prev = ""
-        for (var raw in lines) {
-            var parts = splitOn(raw, tab())
+        backlog = lines
+        backlogAt = 0
+        if (lines.size > MAX_BACKLOG) {
+            backlogAt = lines.size - MAX_BACKLOG
+        }
+        // o ultimo comando ja vale para a primeira sugestao
+        var i = lines.size - 1
+        while (i >= backlogAt && lastCmd.length() == 0) {
+            var parts = splitOn(lines.get(i), tab())
             if (parts.size >= 3 && parts.get(0) != "127") {
-                var cmd = parts.get(2)
-                model.observe(prev, cmd, parts.get(1), 1)
-                prev = cmd
-                lastCmd = cmd
+                lastCmd = parts.get(2)
                 lastStatus = 0
             }
+            i = i - 1
+        }
+    }
+
+    Boolean learning() {
+        return backlogAt < backlog.size
+    }
+
+    learnSome(Int n) {
+        var left = n
+        while (left > 0 && learning()) {
+            var parts = splitOn(backlog.get(backlogAt), tab())
+            if (parts.size >= 3 && parts.get(0) != "127") {
+                model.observe(backlogPrev, parts.get(2), parts.get(1), 1)
+                backlogPrev = parts.get(2)
+            }
+            backlogAt = backlogAt + 1
+            left = left - 1
+        }
+        if (!learning()) {
+            backlog = listOf<String>()
+            backlogAt = 0
         }
     }
 

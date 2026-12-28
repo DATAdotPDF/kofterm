@@ -2,6 +2,25 @@
 
 All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
+## [Unreleased]
+
+### Fixed
+- With oh-my-bash (or any `~/.bashrc` that calls `bind`), KofTerm opened with several `bind: warning: line editing not enabled` lines. `bind` now does nothing while `~/.bashrc` loads and works as usual afterwards. Reported by Cesar Brod ([#9](https://github.com/DATAdotPDF/kofterm/issues/9))
+- KofTerm closed (`array index out of bounds`) when the typed or pasted line was taller than the window, about 1,900 characters in 80×24. The line now scrolls inside the window and follows the cursor
+- A line longer than 4,094 bytes ran cut in half, without warning, because Linux terminals drop the rest. KofTerm now refuses to run it, says why, and keeps the line
+- Opening got slow as the history grew: 5.6 s and 163 MB with 2,000 commands, now 0.4 s and 14 MB. The window opens first, and the last 1,000 commands are learned a few at a time while nobody is typing. Ctrl+R still searches the whole history
+- Inside tmux or screen, the text turned into line-drawing characters after closing programs such as `nano`. The two character tables are now kept apart, and every new prompt goes back to normal letters
+- `? quero o htop` found no recipe, and `? que arquivo é X` suggested searching for the file instead of showing its type
+- Long links in the index were cut and pointed to a page that does not exist. They now continue on the next line
+- `./install.sh` failed with a linker error on a fresh Ubuntu, Debian or Fedora, after downloading KOF. It now checks the build tools first and says which packages to install
+
+### Added
+- `kofterm selftest` has 26 checks: `bind` in `~/.bashrc`, an interrupted line drawing, a line taller than the window, and a line over the Linux limit
+- CI installs KofTerm and runs the selftest on Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora and Arch
+
+### Known issues
+- Text typed at the very moment a full-screen program such as vim closes stays hidden and is joined to the next command. Rare (3 in 960 automated runs) and planned for the next version. If a command comes out joined to another, press Ctrl+C and type it again
+
 ## [0.9.1] - 23/10/2026
 
 Emoji no longer close KofTerm, and a narrow window says why the column is gone.

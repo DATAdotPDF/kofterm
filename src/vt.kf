@@ -42,7 +42,13 @@ class Vt {
     Int bottom = 23
     Boolean autowrap = true
     Boolean cursorVisible = true
-    Boolean decGraphics = false
+    // Duas tabelas de letras: ESC ( escolhe a G0, ESC ) a G1; SO (14) passa para a G1 e SI (15)
+    // volta para a G0. No tmux e no screen os programas desenham linhas pela G1.
+    Boolean g0Lines = false
+    Boolean g1Lines = false
+    Boolean useG1 = false
+    Boolean decGraphics = false // a tabela em uso e a de linhas DEC
+    Int charsetSlot = 0
 
     // atributos atuais (parametros SGR normalizados)
     Int flags = 0          // 1 negrito, 2 fraco, 4 italico, 8 sublinhado, 16 piscando, 32 invertido, 64 oculto, 128 riscado
@@ -408,7 +414,13 @@ class Vt {
             return
         }
         if (state == 5) {
-            decGraphics = b == 48 // ESC ( 0 = desenho de linhas DEC; ESC ( B = normal
+            // ESC ( 0 = desenho de linhas DEC; ESC ( B = normal
+            if (charsetSlot == 40) {
+                g0Lines = b == 48
+            } else if (charsetSlot == 41) {
+                g1Lines = b == 48
+            }
+            pickCharset()
             state = 0
             return
         }
@@ -429,6 +441,13 @@ class Vt {
         csiCur = -1
     }
 
+    pickCharset() {
+        decGraphics = g0Lines
+        if (useG1) {
+            decGraphics = g1Lines
+        }
+    }
+
     control(Int b) {
         if (b == 8) {
             if (cx > 0) {
@@ -444,6 +463,9 @@ class Vt {
         } else if (b == 13) {
             cx = 0
             wrapPending = false
+        } else if (b == 14 || b == 15) {
+            useG1 = b == 14
+            pickCharset()
         }
     }
 
@@ -462,6 +484,7 @@ class Vt {
             state = 6
         } else if (b == 40 || b == 41 || b == 42 || b == 43) { // ( ) * + designa charset
             state = 5
+            charsetSlot = b
         } else if (b == 55) { // 7
             saveCursor()
         } else if (b == 56) { // 8
@@ -735,6 +758,9 @@ class Vt {
         init(rows, cols)
         autowrap = true
         cursorVisible = true
+        g0Lines = false
+        g1Lines = false
+        useG1 = false
         decGraphics = false
     }
 
@@ -1393,6 +1419,17 @@ test "utf8 e desenho de linhas" {
     v.feed(27)
     v.feedAll(vtBytes("(B"))
     assert(v.trimmed(0) == "çã─│", "linhas DEC")
+    // tmux e screen: ESC ( B e ESC ) 0 ao abrir, SO desenha, SI volta para as letras
+    var t = vtNew(2, 20)
+    t.feed(27)
+    t.feedAll(vtBytes("(B"))
+    t.feed(27)
+    t.feedAll(vtBytes(")0nano"))
+    t.feed(14)
+    t.feedAll(vtBytes("qx"))
+    t.feed(15)
+    t.feedAll(vtBytes("ok"))
+    assert(t.trimmed(0) == "nano─│ok", "linhas DEC pela G1")
 }
 
 test "modos repassados ao terminal real" {

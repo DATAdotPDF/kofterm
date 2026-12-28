@@ -195,13 +195,16 @@ class Model {
     // Um comando foi executado: `prev` e a linha anterior, `feats` as caracteristicas da pasta.
     observe(String prev, String line, String feats, Int weight) {
         var l = line.trim()
-        if (l.length() == 0 || l.length() > 300 || isDangerous(l)) {
+        if (l.length() == 0 || l.length() > 300) {
             return
         }
-        seq = seq + 1
         if (!lineCount.containsKey(l)) {
-            lines.add(l)
+            if (isDangerous(l)) {
+                return
+            }
+            lines.add(l) // ja conhecida: o risco foi visto na primeira vez
         }
+        seq = seq + 1
         bump(lineCount, l, weight)
         lastSeen.put(l, seq)
         var p = prev.trim()

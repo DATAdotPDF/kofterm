@@ -147,6 +147,20 @@ testado tem sua cópia (`vtCut`, `ixCut`, `anonAt`…).
 
 ---
 
+## 8. Alocador fica lento com muitos objetos pequenos vivos (native, ainda não reportado)
+
+Medido em 28/12/2026 com o KOF 0.6.6 e o 0.9.0, com o mesmo resultado: aprender 1.000 comandos do
+histórico (`Model.observe`, muitas Strings temporárias curtas) levava cerca de 5 s, e o custo por
+comando crescia com o total já guardado. No código gerado, `kof_alloc` procura um bloco livre
+percorrendo uma lista única desde o começo, e cada coleta marca todos os objetos vivos. Não foi
+medido quanto cabe a cada parte.
+**Contorno:** gerar menos Strings temporárias e fazer o trabalho em fatias, quando ninguém digita.
+**Sugestão:** listas de blocos livres separadas por tamanho.
+
+O 0.9.0 também imprime linhas de depuração (`DBG1276 str-branch…`) durante o `kof build`.
+
+---
+
 ## Outras observações (não são bugs, mas valem para a documentação)
 
 - `charAt(i)` devolve um caractere, não `String`: `s.charAt(0) == " "` é sempre falso. Usar

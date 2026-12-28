@@ -105,18 +105,15 @@ class Session {
     // ainda não filtravam) e regrava o arquivo sem essas linhas.
     loadHistory() {
         var lines = loadLines(histPath)
-        var kept = ""
-        var removed = 0
+        var kept = listOf<String>()
         for (var line in lines) {
-            if (privateLine(line)) {
-                removed = removed + 1
-            } else {
+            if (!privateLine(line)) {
                 hist.add(line)
-                kept = kept + line + "\n"
+                kept.add(line)
             }
         }
-        if (removed > 0) {
-            saveFile(histPath, kept)
+        if (kept.size < lines.size) {
+            saveLines(histPath, kept)
         }
         hist.resetBrowse()
     }
@@ -512,17 +509,21 @@ class Session {
             var lineCells = vt.cellsOf(ed.line, startCol, w)
             var ghostCells = vt.cellsOf(ghost, startCol + lineCells.size, w)
             var total = startCol + lineCells.size + ghostCells.size
-            var endRow = startRow
+            var tall = 1 // quantas linhas de tela a linha digitada ocupa
             if (total > 0) {
-                endRow = startRow + (total - 1) / w
+                tall = (total - 1) / w + 1
             }
             // TAB TAB sem a coluna: os candidatos em linhas embaixo da linha digitada, como o bash
             var below = pickBelow(w)
-            var lineEnd = endRow
-            endRow = endRow + below.size
-            if (endRow > rows - 1) {
+            var belowAt = tall
+            tall = tall + below.size
+            var pos = startCol + vt.cellsOf(ed.line.substring(0, ed.cursor), startCol, w).size
+            var k = startRow + tall - rows
+            if (k > startRow) {
+                k = startRow // o prompt nunca sobe alem da primeira linha da tela
+            }
+            if (k > 0) {
                 // a linha nao cabe: rola a tela do emulador para cima
-                var k = endRow - (rows - 1)
                 var oldTop = vt.top
                 var oldBottom = vt.bottom
                 vt.top = 0
@@ -532,9 +533,14 @@ class Session {
                 vt.bottom = oldBottom
                 startRow = startRow - k
                 vt.cy = startRow
-                endRow = rows - 1
-                lineEnd = lineEnd - k
             }
+            // linha digitada mais alta que a tela (um texto grande colado): mostra o fim dela, ou
+            // o trecho onde esta o cursor; `skip` linhas ficam escondidas acima
+            var skip = 0
+            if (tall > rows) {
+                skip = clampInt(pos / w, 0, tall - rows)
+            }
+            var endRow = clampInt(startRow + tall - 1, startRow, rows - 1)
             // so enquanto o usuario digita: copias das linhas cobertas
             ovCh = listOf<List<String>>()
             ovAt = listOf<List<String>>()
@@ -560,8 +566,8 @@ class Session {
             var nCells = lineCells.size + ghostCells.size
             while (i < nCells) {
                 var at = startCol + i
-                var idx = at / w
-                if (idx < ovCh.size) {
+                var idx = at / w - skip
+                if (idx >= 0 && idx < ovCh.size) {
                     if (i < lineCells.size) {
                         ovCh.get(idx).set(at % w, lineCells.get(i))
                     } else {
@@ -577,7 +583,7 @@ class Session {
             }
             var b = 0
             while (b < below.size) {
-                var idx = lineEnd + 1 + b - startRow
+                var idx = belowAt + b - skip
                 if (idx >= 0 && idx < ovCh.size) {
                     var text = below.get(b)
                     var attr = "90"
@@ -598,8 +604,7 @@ class Session {
                 }
                 b = b + 1
             }
-            var pos = startCol + vt.cellsOf(ed.line.substring(0, ed.cursor), startCol, w).size
-            curRow = startRow + pos / w
+            curRow = startRow + pos / w - skip
             curCol = pos % w
         }
         wp = rbuf
@@ -1164,7 +1169,9 @@ class Session {
             out.add("")
             out.add(" " + esc() + "[1;36m" + tr("LEIA MAIS", "READ MORE") + esc() + "[0m")
             for (var l in entry.links) {
-                out.add(" " + esc() + "[90m" + clip(l, w - 1) + esc() + "[0m")
+                for (var t in wrapLink(l, w - 1)) {
+                    out.add(" " + esc() + "[90m" + t + esc() + "[0m")
+                }
             }
         }
         return out
@@ -1249,10 +1256,29 @@ class Session {
         free(p)
     }
 
+    // O terminal do Linux guarda no maximo 4096 bytes por linha e joga fora o resto em silencio:
+    // o bash rodaria so o comeco do comando.
+    Int MAX_LINE = 4094
+
+    Int lineBytes(String s) {
+        var p = strdup(s)
+        var n = strlen(p) as Int
+        free(p)
+        return n
+    }
+
     // Enter: a linha vai para o bash. O eco do terminal do bash a escreve no emulador,
     // na mesma posicao em que ela estava desenhada.
     submit() {
         var line = ed.line
+        var size = lineBytes(line)
+        if (size > MAX_LINE) {
+            ed.end()
+            notice = tr("Linha longa demais (" + size + " bytes, o limite é " + MAX_LINE + "): o Linux cortaria o fim e rodaria um comando incompleto. Nada rodou. Salve num arquivo e use bash arquivo.sh.",
+                "Line too long (" + size + " bytes, the limit is " + MAX_LINE + "): Linux would cut the end and run an incomplete command. Nothing ran. Save it to a file and use bash file.sh.")
+            render()
+            return
+        }
         editing = false
         ed.clear()
         // senha, token ou linha começando com espaço: vai para o bash, mas não fica gravada

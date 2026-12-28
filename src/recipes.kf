@@ -32,6 +32,7 @@ String withoutSudo(String c) {
 class Ask {
     List<String> literals = listOf<String>()
     List<String> slots = listOf<String>()
+    List<String> weak = listOf<String>() // as palavras vazias ("quero o {pacote}" so tem estas)
 }
 
 class RecipeMatch(Recipe recipe, Int score, String command, String explain)
@@ -51,6 +52,8 @@ class RecipeBook {
                         a.slots.add(w.substring(1, w.length() - 1))
                     } else if (!recipeStop(w)) {
                         a.literals.add(w)
+                    } else {
+                        a.weak.add(w)
                     }
                 }
                 r.parsed.add(a)
@@ -152,12 +155,36 @@ class RecipeBook {
         }
     }
 
+    // "quero o htop": o jeito de pedir so tem palavras vazias. Vale quando todas aparecem e sobra
+    // uma palavra so, e com a menor nota: qualquer outra receita que combine ganha.
+    RecipeMatch matchWeak(Recipe r, Ask ask, List<String> qw) {
+        for (var w in ask.weak) {
+            if (!recipeHas(qw, w)) {
+                return RecipeMatch(r, 0, "", "")
+            }
+        }
+        var value = ""
+        for (var q in qw) {
+            if (!recipeStop(q)) {
+                if (value.length() > 0 || q.startsWith("-")) {
+                    return RecipeMatch(r, 0, "", "")
+                }
+                value = q
+            }
+        }
+        if (ask.slots.size != 1 || value.length() == 0 || !recipeSafeValue(value)) {
+            return RecipeMatch(r, 0, "", "")
+        }
+        var slot = "{" + ask.slots.get(0) + "}"
+        return RecipeMatch(r, 1, commandFor(r).replace(slot, value), r.explain.replace(slot, value))
+    }
+
     // Compara um jeito de pedir com as palavras do usuario.
     RecipeMatch matchAsk(Recipe r, Ask ask, List<String> qw) {
         var literals = ask.literals
         var slots = ask.slots
         if (literals.size == 0) {
-            return RecipeMatch(r, 0, "", "")
+            return matchWeak(r, ask, qw)
         }
         var used = listOf<Boolean>()
         for (var q in qw) {
@@ -232,11 +259,29 @@ class RecipeBook {
         // mais palavras da receita encontradas pesa mais que preencher lacuna: "entrar na pasta
         // root" escolhe a receita do root, nao "entrar na pasta {pasta}" com pasta = root
         var score = hits * 100 / literals.size + hits * 15 + filled * 5 - extra * 15
+        // empate: "que arquivo e {arquivo}" e "onde esta o arquivo {nome}" so diferem nas palavras
+        // vazias; ganha a receita que tem as mesmas (ate 4 pontos, menos que preencher uma lacuna)
+        var same = 0
+        for (var w in ask.weak) {
+            if (same < 4 && recipeHas(qw, w)) {
+                same = same + 1
+            }
+        }
+        score = score + same
         if (score < 1) {
             score = 1
         }
         return RecipeMatch(r, score, command, explain)
     }
+}
+
+Boolean recipeHas(List<String> words, String w) {
+    for (var x in words) {
+        if (x == w) {
+            return true
+        }
+    }
+    return false
 }
 
 // Palavras normalizadas: minusculas, sem acento e sem pontuacao; {lacunas} preservadas.
@@ -437,6 +482,7 @@ List<String> sampleRecipes() {
     return listOf(
         "# instalar programa",
         "? instalar {pacote}",
+        "? quero o {pacote}",
         "? baixar o programa {pacote}",
         "$ sudo apt update && sudo apt install -y {pacote}",
         "> Atualiza a lista e instala {pacote}.",
@@ -469,6 +515,15 @@ test "pedido simples vira comando com a lacuna preenchida" {
     assert(r.size >= 1, "achou")
     assert(r.get(0).command == "sudo apt update && sudo apt install -y htop", "comando")
     assert(r.get(0).explain == "Atualiza a lista e instala htop.", "explicacao")
+}
+
+test "quero o htop: so palavras vazias e uma lacuna" {
+    var r = sampleBook().search("quero o htop", 3)
+    assert(r.size == 1 && r.get(0).command == "sudo apt update && sudo apt install -y htop", "instala")
+    assert(sampleBook().search("quero o", 3).size == 0, "sem o nome, nada")
+    assert(sampleBook().search("htop", 3).size == 0, "so o nome, nada")
+    assert(sampleBook().search("quero o bolo de chocolate", 3).size == 0, "duas palavras, nada")
+    assert(sampleBook().search("quero o endereco ip", 3).get(0).command == "ip a", "outra receita ganha")
 }
 
 test "acentos, maiusculas e pontuacao nao atrapalham" {
