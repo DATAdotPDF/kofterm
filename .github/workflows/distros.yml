@@ -27,14 +27,14 @@ jobs:
           - "fedora:latest"
           - "archlinux:latest"
     steps:
-      - name: Pacotes que o instalador usa (baixar, descompactar, montar)
+      - name: Pacotes básicos (baixar, descompactar)
         run: |
           if command -v apt-get; then
-            apt-get update -q && apt-get install -yq curl ca-certificates tar gzip binutils
+            apt-get update -q && apt-get install -yq curl ca-certificates tar gzip
           elif command -v dnf; then
-            dnf install -yq curl tar gzip binutils shadow-utils util-linux
+            dnf install -yq curl tar gzip shadow-utils util-linux
           else
-            pacman -Syu --noconfirm --needed curl tar gzip binutils
+            pacman -Syu --noconfirm --needed curl tar gzip
           fi
           grep PRETTY_NAME /etc/os-release
           ldd --version | head -1
@@ -46,6 +46,18 @@ jobs:
           useradd -m -s /bin/bash pessoa
           cp -r . /home/pessoa/kofterm
           chown -R pessoa /home/pessoa/kofterm
+
+      - name: Sem as ferramentas, o instalador avisa antes de baixar; seguindo o aviso, funciona
+        run: |
+          if su - pessoa -c 'cd kofterm && ./install.sh < /dev/null' > saida.txt 2>&1; then
+            echo "::error::o instalador deveria ter parado"; exit 1
+          fi
+          cat saida.txt
+          pedido=$(sed -n 's/^  sudo //p' saida.txt)
+          if [ -n "$pedido" ]; then
+            case "$pedido" in pacman*) sim=--noconfirm ;; *) sim=-y ;; esac
+            $pedido $sim
+          fi
 
       - name: Instalar com ./install.sh
         run: su - pessoa -c 'cd kofterm && ./install.sh --yes'

@@ -22,6 +22,22 @@ if [ "$(uname -s)-$(uname -m)" != "Linux-x86_64" ]; then
   exit 1
 fi
 
+# O KOF gera o programa com o montador (as), o ligador (ld) e a libc de desenvolvimento. Conferido
+# antes do download: numa instalação nova de Ubuntu, Debian ou Fedora eles podem faltar.
+if ! command -v as >/dev/null || ! command -v ld >/dev/null || ! ld -shared -o /dev/null -lc 2>/dev/null; then
+  echo "Faltam programas do sistema para compilar o KofTerm. Instale e rode ./install.sh de novo:" >&2
+  if command -v apt-get >/dev/null; then
+    echo "  sudo apt install binutils libc6-dev" >&2
+  elif command -v dnf >/dev/null; then
+    echo "  sudo dnf install binutils glibc-devel" >&2
+  elif command -v pacman >/dev/null; then
+    echo "  sudo pacman -S --needed binutils glibc" >&2
+  else
+    echo "  binutils e o pacote de desenvolvimento da libc" >&2
+  fi
+  exit 1
+fi
+
 KOF="$(command -v kof || true)"
 if [ -z "$KOF" ] && [ -x "$HOME/.local/share/kof/bin/kof" ]; then
   KOF="$HOME/.local/share/kof/bin/kof"
