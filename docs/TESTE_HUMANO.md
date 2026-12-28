@@ -330,6 +330,14 @@ coluna. Nada é instalado sem você apertar Enter.
 | U.5 ★ | `sudo -i` e repita o U.1; depois `exit` | O mesmo resultado, agora como root | |
 | U.6 ★ | Abra duas janelas do KofTerm e, na primeira, rode `sudo -i` | A coluna e as sugestões continuam funcionando como root | |
 
+## V. Correções da 0.9.3
+
+| # | Fazer | Deve acontecer | Resultado |
+|---|---|---|---|
+| V.1 ★ | No terminal de fora: `kofterm stress 1` | Em pouco mais de 1 min termina com "3 ok, 0 falharam" | |
+| V.2 | Escreva `abc`, aperte Ctrl+C e digite `echo oi` bem depressa, com Enter | Aparece `oi`, sem perder letra | |
+| V.3 | Rode `seq 1 20000` e mude o tamanho da janela várias vezes | A janela continua respondendo | |
+
 ## Q. Impressões gerais (texto livre)
 
 1. A coluna à direita ajudou ou atrapalhou? A largura está boa?
@@ -343,11 +351,3 @@ coluna. Nada é instalado sem você apertar Enter.
 
 **Se algo quebrar o terminal:** digite `reset` e Enter (mesmo sem ver as letras). Se o KofTerm
 travar, feche a janela; nada no sistema é alterado.
-
-## V. Correções da 0.9.3
-
-| Nº | Faça | O certo é | ✅/⚠️/❌ | Observação |
-|---|---|---|---|---|
-| V.1 ★ | No terminal de fora: `kofterm stress 1` | Em pouco mais de 1 min termina com "3 ok, 0 falharam" | | |
-| V.2 | Escreva `abc`, aperte Ctrl+C e digite `echo oi` bem depressa, com Enter | Aparece `oi`, sem perder letra | | |
-| V.3 | Rode `seq 1 20000` e mude o tamanho da janela várias vezes | A janela continua respondendo | | |
