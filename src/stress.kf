@@ -222,7 +222,7 @@ String stressRound(StressRun r, String exe, String home) {
     }
     // detalhe do F1 aberto por cima de uma linha escrita: nada dela pode sobrar
     s.settle(300)
-    s.send("true sobrou_1 git")
+    s.send("git sobrou_1 x") // com um comando do índice, o F1 abre direto no detalhe
     s.send("\u001bOP")
     r.recover()
     if (!r.answers(8000)) {

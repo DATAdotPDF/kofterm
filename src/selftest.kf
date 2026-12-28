@@ -109,9 +109,11 @@ class StSession {
             i = i + 1L
         }
         out = out + strndup(buf, n)
-        if (out.length() > 8192) {
+        // uma tela inteira redesenhada passa de 4 mil caracteres: guarda mais que isso, para nao descartar
+        // o que veio logo antes dela (o pedido do mouse, por exemplo)
+        if (out.length() > 16384) {
             // sem cair entre as duas metades de um emoji: o KOF native encerra o programa
-            var from = out.length() - 4096
+            var from = out.length() - 8192
             var unit = out.charAt(from) as Int
             if (unit >= 56320 && unit <= 57343) {
                 from = from + 1
