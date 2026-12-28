@@ -216,3 +216,25 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 - Widths come from glibc 2.43's own `wcwidth`, read on the VM for every code point: 131 wide ranges and 375 zero-width ranges, kept in `vt.kf` and searched by bisection. The emulator, the typed line, the cursor and the TAB list all count cells with the same table, so the column no longer drifts after an emoji or a CJK name.
 - The narrow window: below 69 columns the column hides and the bottom line says how wide the window is and what to do; below 20×5 the screen shows only a "too small" message until it grows.
 - Verified on the VM: all unit tests (index 15, vt 16, recipes 11, editor 6…), selftest 22/22 twice, and tmux runs with emoji in the line, the folder, the output, TAB, `?`, Ctrl+R and F1, at 120, 60 and 15 columns. The 0.9.0 binary closes on the same runs.
+
+---
+
+## 28/12/2026: version 0.9.2, stress test and other Linux systems
+
+### What was tested
+- On the Kali VM, in a `tmux` screen shared with Pedro: all 251 index examples typed without running, 104 safe commands three times each, 413 `?` requests, the shortcuts, and full-screen programs. Pedro then typed the `sudo` password himself, and the root shells, a test user and the install and removal of two packages were checked too.
+- A new workflow (`distros.yml`) installs KofTerm from scratch and runs the selftest on Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora and Arch, and also checks the published binary.
+- `kofterm contribute` was used for real, and its file passed the CI in a draft pull request.
+
+### What it found
+- `install.sh` failed on fresh systems without the C development files. A line taller than the window closed KofTerm, and one above 4,094 bytes ran cut. G0 and G1 character tables were mixed, which garbled the text after `nano` inside tmux.
+- The first run on the six systems failed on four of them, all in the long-line check. KofTerm had not closed: each pasted letter copied the whole line, and the danger check built its text letter by letter. 7,000 letters went from 2.3 s to 0.24 s of processor time on the VM.
+- Text typed while vim closed was joined to the next command. In raw mode Enter is not a line end, so the text stayed in the terminal queue, and Bash without readline read it together with the next line. The prompt hook now asks KofTerm for an end marker, reads what is left and sends it back, and KofTerm types it again. Typed around the exact closing moment, 33 of 33 were right, against 15 of 33 before.
+
+### KOF 0.9.0
+- The four problems reported in October are fixed there, and so is finding #6. KofTerm builds with it unchanged and passes 27/27. It is a pre-release, so 0.9.2 stays on KOF 0.6.6.
+- Four new reports were sent: Kof4j #1256 to #1259 (see [KOF_FINDINGS.md](KOF_FINDINGS.md)).
+
+### Not solved
+- Memory still grows slowly in a long session, cause not found.
+- One 25-minute run stopped at 15 minutes with vim open, cause not confirmed; plain Bash also stopped in a similar run of the same script.

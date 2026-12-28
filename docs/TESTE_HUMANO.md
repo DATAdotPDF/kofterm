@@ -1,4 +1,4 @@
-# Roteiro de teste humano — KofTerm 0.9.1
+# Roteiro de teste humano — KofTerm 0.9.2
 
 Roteiro completo para uma **pessoa de verdade, numa janela de terminal de verdade**, conferir
 cada funcionalidade do KofTerm como um aluno usaria. Cada passo diz o que fazer e o que deve
@@ -33,8 +33,8 @@ script -q -I /tmp/kt-in.log -O /tmp/kt-out.log -c kofterm
 
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
-| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.1 instalado" | |
-| 0.2 ★ | `kofterm version` | `KofTerm 0.9.1` | |
+| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.2 instalado" | |
+| 0.2 ★ | `kofterm version` | `KofTerm 0.9.2` | |
 | 0.3 | `kofterm doctor` | `indice: 148 entradas`, pasta de dados `(pasta 0700, arquivos 0600)`, `bash: true` | |
 | 0.4 | `kofterm help` | Lista os subcomandos e as teclas | |
 | 0.5 | `kofterm --qualquer-coisa` | Mostra a ajuda; nada quebra | |
@@ -268,7 +268,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | N.1 ★ | `exit` | A tela de **antes** de abrir o KofTerm volta (como no vim) | |
 | N.2 | Feche a janela com o KofTerm aberto; abra outra e rode `stty -a \| head -3` | Nada estranho; `pgrep -a kofterm` não mostra processos esquecidos | |
 | N.3 | No terminal de fora: `kofterm < /dev/null` | Mensagem "a entrada padrão não é um terminal", sem travar | |
-| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 30 s de linhas `ok`, termina com "22 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
+| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "27 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
 | N.5 | Num KofTerm aberto **depois** de instalar a 0.7 (feche e abra de novo): `printf '\033]7770;0;1000;/tmp\007'; read -r x`, digite `teste456` e Enter; depois `grep -cx teste456 ~/.local/share/kofterm/history` | O `read` termina normalmente e o grep mostra `0` (um marcador falso não captura o que você digita). O `-x` conta só linhas iguais a `teste456`, não a própria linha do grep | |
 
 ## P. Instalação (opcional, no fim)
@@ -318,6 +318,16 @@ coluna. Nada é instalado sem você apertar Enter.
 | T.4 | `printf 'caf\u00e9 ❤️ 👍🏽 ㉿\n'` | Tudo aparece na mesma linha e a barra da coluna não entorta | |
 | T.5 ★ | Aumente a fonte com **Ctrl +** várias vezes até a janela ter menos de 69 colunas | A coluna some e a linha de baixo diz "Janela estreita (N colunas)…"; F2 mostra o mesmo aviso; Ctrl 0 volta tudo | |
 | T.6 | Continue com Ctrl + até a janela ficar minúscula | Aparece "KofTerm: janela pequena demais (C×R)"; ao voltar o tamanho, a tela volta | |
+
+## U. Correções da 0.9.2
+
+| # | Fazer | Deve acontecer | Resultado |
+|---|---|---|---|
+| U.1 ★ | Rode `stty raw -echo; sleep 3; stty sane` e, antes de o prompt voltar, digite `echo oi` e Enter | Quando o prompt volta, `echo oi` aparece e roda uma vez só, sem grudar no próximo comando | |
+| U.2 | Cole uma linha com mais de 2 mil letras, sem Enter; depois Ctrl+U | A linha aparece na hora, rola dentro da janela e some com Ctrl+U; o KofTerm continua aberto | |
+| U.3 | Dentro do `tmux`, abra e feche o `nano` | As letras do prompt continuam normais | |
+| U.4 | `? quero o htop` | A sugestão em cinza mostra como instalar o htop | |
+| U.5 ★ | `sudo -i` e repita o U.1; depois `exit` | O mesmo resultado, agora como root | |
 
 ## Q. Impressões gerais (texto livre)
 

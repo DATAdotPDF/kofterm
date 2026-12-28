@@ -4,6 +4,10 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+## [0.9.2] - 28/12/2026
+
+Ten problems fixed after a long stress test, now also tested on six Linux systems.
+
 ### Fixed
 - With oh-my-bash (or any `~/.bashrc` that calls `bind`), KofTerm opened with several `bind: warning: line editing not enabled` lines. `bind` now does nothing while `~/.bashrc` loads and works as usual afterwards. Reported by Cesar Brod ([#9](https://github.com/DATAdotPDF/kofterm/issues/9))
 - KofTerm closed (`array index out of bounds`) when the typed or pasted line was taller than the window, about 1,900 characters in 80×24. The line now scrolls inside the window and follows the cursor
@@ -19,6 +23,9 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 ### Added
 - `kofterm selftest` has 27 checks: `bind` in `~/.bashrc`, an interrupted line drawing, text typed while a program closes, a line taller than the window, and a line over the Linux limit
 - CI installs KofTerm and runs the selftest on Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora and Arch
+
+### Known issues
+- Memory grows slowly in a long session: about 55 MB after some 1,600 commands. Closing and opening KofTerm frees it
 
 ## [0.9.1] - 23/10/2026
 
