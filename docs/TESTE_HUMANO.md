@@ -1,4 +1,4 @@
-# Roteiro de teste humano — KofTerm 0.9.2
+# Roteiro de teste humano — KofTerm 0.9.3
 
 Roteiro completo para uma **pessoa de verdade, numa janela de terminal de verdade**, conferir
 cada funcionalidade do KofTerm como um aluno usaria. Cada passo diz o que fazer e o que deve
@@ -33,8 +33,8 @@ script -q -I /tmp/kt-in.log -O /tmp/kt-out.log -c kofterm
 
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
-| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.2 instalado" | |
-| 0.2 ★ | `kofterm version` | `KofTerm 0.9.2` | |
+| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.3 instalado" | |
+| 0.2 ★ | `kofterm version` | `KofTerm 0.9.3` | |
 | 0.3 | `kofterm doctor` | `indice: 148 entradas`, pasta de dados `(pasta 0700, arquivos 0600)`, `bash: true` | |
 | 0.4 | `kofterm help` | Lista os subcomandos e as teclas | |
 | 0.5 | `kofterm --qualquer-coisa` | Mostra a ajuda; nada quebra | |
@@ -343,3 +343,11 @@ coluna. Nada é instalado sem você apertar Enter.
 
 **Se algo quebrar o terminal:** digite `reset` e Enter (mesmo sem ver as letras). Se o KofTerm
 travar, feche a janela; nada no sistema é alterado.
+
+## V. Correções da 0.9.3
+
+| Nº | Faça | O certo é | ✅/⚠️/❌ | Observação |
+|---|---|---|---|---|
+| V.1 ★ | No terminal de fora: `kofterm stress 1` | Em pouco mais de 1 min termina com "3 ok, 0 falharam" | | |
+| V.2 | Escreva `abc`, aperte Ctrl+C e digite `echo oi` bem depressa, com Enter | Aparece `oi`, sem perder letra | | |
+| V.3 | Rode `seq 1 20000` e mude o tamanho da janela várias vezes | A janela continua respondendo | | |

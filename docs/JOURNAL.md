@@ -239,3 +239,26 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 ### Not solved
 - Memory still grows slowly in a long session, cause not found.
 - One 25-minute run stopped at 15 minutes with vim open, cause not confirmed; plain Bash also stopped in a similar run of the same script.
+
+---
+
+## 28/12/2026: version 0.9.3, a stress test and two reviewers
+
+### How the work changed
+- Work is now split into cards. One agent makes the change and two others, who did not write it, read it before it goes to `main`. Pedro brought the idea from the way KOF's creator works, and still decides what is published.
+- `kofterm stress` repeats and mixes what the selftest does once. On GitHub it only runs when someone asks.
+
+### What the stress test found
+- Text that arrived together with Ctrl+C lost its first letter, 12 of 12 times. Bash and dash alone do the same. KofTerm now holds the keys until the new prompt, for at most 1 s.
+- Resizing the window allocated new screen lines every time, and KOF native does not give the old ones back. They are now reused.
+
+### What the reviewers found
+- With `HISTFILE` exported, the Bash inside `selftest` read and rewrote the real history. On the published 0.9.2, a fake history went from 3,000 lines to 500.
+- The hold after Ctrl+C started again with every output, so a prompt that never came back could leave the keyboard dead. It now has a fixed deadline.
+- A new check passed even with the bug present. It was only trusted after it failed on code broken on purpose.
+
+### KOF
+- The project moved from KOF 0.6.6 to 0.9.0, a pre-release. KOF 0.8.1, the latest stable, sometimes closes programs when they open. A corrected stable version was requested in Kof4j #1260.
+
+### Not solved
+- Memory still grows, about 1.8 MB per stress round.

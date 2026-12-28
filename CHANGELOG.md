@@ -4,6 +4,10 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+## [0.9.3] - 28/12/2026
+
+One important fix for people who export `HISTFILE` and run `kofterm selftest`, and four problems found by a new stress test and by two reviewers.
+
 ### Added
 - `kofterm stress [minutes]`, a stress test in a temporary folder. It mixes commands, random keys, resizing, long lines and a second window, and measures memory. With the same draw number, the keys repeat
 
@@ -11,11 +15,16 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - `kofterm selftest` no longer touches your Bash history when you export `HISTFILE`. Up to 0.9.2 it could add its own commands there and shorten the file
 - Text that arrives together with Ctrl+C at the prompt no longer loses its first letter (plain Bash loses it too)
 - Esc followed at once by Ctrl+C is read as two keys
-- Changing the window size many times no longer makes memory grow: the lines are reused
+- Changing the window size many times no longer makes memory grow: the lines are reused. In the stress test it went from about 8 MB per round to almost nothing
+- The selftest could report a mouse wheel failure that did not exist, because it kept less output than one full redraw
 
 ### Changed
-- KofTerm is now built and tested with KOF 0.9.0 (a pre-release), instead of 0.6.6. The 0.9.2 package was built with 0.6.6
+- KofTerm is now built and tested with KOF 0.9.0 (a pre-release), instead of 0.6.6, and so is the downloadable package
 - `./install.sh` stops when the installed KOF is 0.8.1, because programs built with it sometimes close when opening ([Kof4j#1220](https://github.com/KofLang/Kof4j/issues/1220))
+- `kofterm selftest` has 30 checks
+
+### Known issues
+- Memory still grows slowly in a very long session. Closing and opening KofTerm frees it
 
 ## [0.9.2] - 28/12/2026
 
