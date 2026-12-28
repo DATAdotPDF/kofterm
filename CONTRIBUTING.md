@@ -198,3 +198,20 @@ Toda contribuição aceita aparece:
 - nas notas do [CHANGELOG](CHANGELOG.md) e da release em que entrou.
 
 Obrigado por somar. Cada receita sua ajuda alguém a dar o próximo passo no terminal. 💙
+
+## Como o trabalho é dividido
+
+Cada versão começa com uma lista de cards, que são issues com a etiqueta `card`. O mantenedor vê a
+lista antes de o trabalho começar.
+
+1. **Card.** Diz o objetivo em uma frase e o **critério de pronto**: o que dá para conferir no fim.
+2. **Um faz.** Uma pessoa ou um agente resolve o card na branch `teste-distros`, com teste.
+3. **Dois conferem.** Outros dois, que não fizeram a mudança, leem o código e procuram erros. Um olha
+   se ela funciona; o outro, segurança, privacidade e o que pode ter quebrado.
+4. **Máquinas conferem.** Testes unitários e as seis distros têm de passar antes de ir para a `main`.
+5. **O mantenedor decide** o que publicar, quando publicar e o que é dito em nome do projeto.
+
+Dois cards que mexem nos mesmos arquivos não andam ao mesmo tempo.
+
+O teste de estresse não tem horário fixo. Roda no seu computador com `kofterm stress 10` ou no GitHub,
+na aba Actions, em "Estresse". Se falhar, ele mostra o comando para repetir as mesmas teclas.

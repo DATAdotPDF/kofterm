@@ -1,0 +1,41 @@
+name: Estresse
+
+# Não tem horário: só roda quando alguém pede (aba Actions, "Run workflow", ou `gh workflow run`).
+on:
+  workflow_dispatch:
+    inputs:
+      minutos:
+        description: "Duração, em minutos (1 a 300)"
+        default: "30"
+
+permissions:
+  contents: read
+
+jobs:
+  estresse:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        janela: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar KOF 0.9.0 (release oficial, SHA-256 fixo)
+        run: |
+          curl -fsSL -o kof.tar.gz \
+            https://github.com/KofLang/Kof4j/releases/download/kof-0.9.0%2B2026.12.25-linux-x86_64/kof-0.9.0%2B2026.12.25-linux-x86_64.tar.gz
+          echo "5fef0580377729f5367f890002a898a046b2c4576572f2f28051229d351010ec  kof.tar.gz" | sha256sum -c -
+          tar -xzf kof.tar.gz -C "$HOME"
+          rm kof.tar.gz
+          echo "$HOME/kof-0.9.0-linux-x86_64/bin" >> "$GITHUB_PATH"
+
+      - name: Build nativo
+        run: kof build src --target native --output build/kofterm
+
+      - name: Estresse
+        env:
+          MINUTOS: ${{ inputs.minutos }}
+          SORTEIO: ${{ github.run_number }}${{ matrix.janela }}
+        run: ./build/kofterm/Default/Main stress "$MINUTOS" "$SORTEIO"

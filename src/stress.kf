@@ -1,0 +1,385 @@
+// `kofterm stress [minutos] [sorteio]`: teste de estresse, em KOF. Usa as ferramentas do
+// selftest.kf e uma pasta pessoal temporária: nada do seu histórico é lido ou alterado.
+//
+// Uma janela fica aberta o tempo todo e recebe rodadas de comandos, teclas sorteadas, linhas
+// longas, redimensionamentos, texto digitado enquanto um programa fecha e uma segunda janela.
+// Depois de cada etapa ela tem de responder. No fim, a memória ganha por rodada tem de ficar
+// abaixo do limite. O sorteio aparece na tela: com o mesmo número, as teclas são as mesmas.
+// As teclas sorteadas nunca incluem Enter, então nada além dos `echo` do teste é executado.
+
+class Stress {
+    static Int BURST = 25 // comandos por rodada
+    static Int KEYS = 60 // teclas sorteadas por rodada
+    // Memória por rodada. Medido em 28/12/2026: 1,7 a 2,2 MB; antes de as linhas serem
+    // reaproveitadas ao mudar o tamanho da janela, 7 a 10 MB.
+    static Int KB_LIMIT = 4000
+    static Int MIN_ROUNDS = 4 // com menos rodadas que isso a medida da memória é só ruído
+}
+
+class StressRun {
+    StSession s = StSession()
+    Long seed = 1L
+    Int serial = 0
+    Int commands = 0
+    Int slowest = 0
+    String typed = "" // teclas sorteadas da rodada, para o relato de uma falha
+    List<String> stages = listOf<String>()
+    List<Int> grown = listOf<Int>() // KB ganhos em cada etapa, somados
+    Int mark = 0
+
+    // Soma à etapa `name` a memória ganha desde a última chamada.
+    stage(String name) {
+        var kb = stRssKb(s.p.pid)
+        var i = stages.indexOf(name)
+        if (i < 0) {
+            stages.add(name)
+            grown.add(0)
+            i = stages.size - 1
+        }
+        grown.set(i, grown.get(i) + kb - mark)
+        mark = kb
+    }
+
+    Int draw(Int n) {
+        seed = (seed * 1103515245L + 12345L) % 2147483648L
+        return ((seed / 65536L) % (n as Long)) as Int
+    }
+
+    // Roda um `echo` cujo resultado não aparece na linha digitada e espera por ele.
+    Boolean answers(Int ms) {
+        serial = serial + 1
+        commands = commands + 1
+        var start = stNow()
+        s.send("echo r$((" + serial + "+0))z" + serial + "\r")
+        var ok = s.expect("r" + serial + "z" + serial, ms)
+        var took = (stNow() - start) as Int
+        if (ok && took > slowest) {
+            slowest = took
+        }
+        return ok
+    }
+
+    // Uma tecla sorteada que não executa nada (sem Enter, Ctrl+D nem Ctrl+Z).
+    String key() {
+        var k = draw(24)
+        if (k == 0) { return "\u001b[A" }
+        if (k == 1) { return "\u001b[B" }
+        if (k == 2) { return "\u001b[C" }
+        if (k == 3) { return "\u001b[D" }
+        if (k == 4) { return "\t" }
+        if (k == 5) { return "\u007f" }
+        if (k == 6) { return "\u001bOP" } // F1
+        if (k == 7) { return "\u001bOQ" } // F2
+        if (k == 8) { return "\u001bOR" } // F3
+        if (k == 9) { return "\u0012" } // Ctrl+R
+        if (k == 10) { return "\u0007" } // Ctrl+G
+        if (k == 11) { return "\u0017" } // Ctrl+W
+        if (k == 12) { return "\u0015" } // Ctrl+U
+        if (k == 13) { return "\u001b[H" }
+        if (k == 14) { return "\u001b[F" }
+        if (k == 15) { return "\u001b[<64;5;5M" } // roda do mouse
+        if (k == 16) { return "\u001b[<65;5;5M" }
+        if (k == 17) { return "😀" }
+        if (k == 18) { return "ção" }
+        if (k == 19) { return " " }
+        if (k == 20) { return "?" }
+        if (k == 21) { return "ls -" }
+        if (k == 22) { return "\"" }
+        return "git"
+    }
+
+    // Sai de qualquer tela aberta e limpa a linha.
+    recover() {
+        s.settle(200)
+        s.send("\u001b")
+        s.settle(200)
+        s.send("\u0003")
+        s.settle(300)
+    }
+
+    resizeStorm() {
+        var ws = malloc(8L)
+        var k = 0
+        while (k < 30) {
+            var rows = 5 + draw(50)
+            var cols = 20 + draw(150)
+            if (k == 29) {
+                rows = 40
+                cols = 140
+            }
+            buffer.poke8(ws, rows)
+            buffer.poke8(ws + 1L, 0)
+            buffer.poke8(ws + 2L, cols)
+            buffer.poke8(ws + 3L, 0)
+            buffer.poke64(ws + 4L, 0L)
+            ioctl(s.p.master, Sys.TIOCSWINSZ, ws)
+            s.pump(15)
+            k = k + 1
+        }
+        free(ws)
+    }
+}
+
+// O texto com os caracteres de controle escritos como ^[, ^C...
+String stVisible(String t) {
+    var out = ""
+    var from = 0
+    var i = 0
+    while (i < t.length()) {
+        var c = t.charAt(i) as Int
+        if (c < 32 || c == 127) {
+            out = out + t.substring(from, i) + "^"
+            if (c == 127) {
+                out = out + "?"
+            } else {
+                out = out + "@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_".substring(c, c + 1)
+            }
+            from = i + 1
+        }
+        i = i + 1
+    }
+    return out + t.substring(from, t.length())
+}
+
+// Os últimos 900 caracteres da saída, com os espaços seguidos reduzidos a um.
+String stTail(String t) {
+    var out = ""
+    var blank = false
+    var from = 0
+    var i = 0
+    while (i <= t.length()) {
+        var space = i < t.length() && t.charAt(i) as Int == 32
+        if (space && !blank) {
+            out = out + t.substring(from, i + 1)
+        } else if (!space && blank) {
+            from = i
+        }
+        if (i == t.length() && !blank) {
+            out = out + t.substring(from, i)
+        }
+        blank = space
+        i = i + 1
+    }
+    if (out.length() > 900) {
+        var cut = out.length() - 900
+        var unit = out.charAt(cut) as Int
+        if (unit >= 56320 && unit <= 57343) {
+            cut = cut + 1
+        }
+        out = out.substring(cut, out.length())
+    }
+    return stVisible(out)
+}
+
+// Memória em uso pelo processo, em KB (0 se ele já fechou).
+Int stRssKb(Int pid) {
+    var status = stReadProc("/proc/" + pid + "/status")
+    var at = status.indexOf("VmRSS:")
+    var n = 0
+    if (at >= 0) {
+        var i = at + 6
+        while (i < status.length() && status.charAt(i) as Int != 10) {
+            var c = status.charAt(i) as Int
+            if (c >= 48 && c <= 57) {
+                n = n * 10 + (c - 48)
+            }
+            i = i + 1
+        }
+    }
+    return n
+}
+
+// Uma rodada; devolve a etapa que falhou ou "".
+String stressRound(StressRun r, String exe, String home) {
+    var s = r.s
+    r.mark = stRssKb(s.p.pid)
+    // comandos em sequência
+    var i = 0
+    while (i < Stress.BURST) {
+        if (!r.answers(8000)) {
+            return "comando " + (i + 1) + " da sequência sem resposta"
+        }
+        i = i + 1
+    }
+    r.stage("comandos simples")
+    // teclas sorteadas
+    i = 0
+    r.typed = ""
+    while (i < Stress.KEYS) {
+        var key = r.key()
+        r.typed = r.typed + stVisible(key) + " "
+        s.send(key)
+        s.pump(5)
+        i = i + 1
+    }
+    r.recover()
+    if (!r.answers(8000)) {
+        return "sem resposta depois das teclas sorteadas"
+    }
+    r.stage("teclas sorteadas")
+    // saída grande
+    s.send("seq 1 20000\r")
+    if (!r.answers(15000)) {
+        return "sem resposta depois de uma saída grande"
+    }
+    r.stage("saída de 20 mil linhas")
+    // redimensionamentos no prompt e durante a saída
+    r.resizeStorm()
+    s.settle(300)
+    if (!r.answers(15000)) {
+        return "sem resposta depois dos redimensionamentos"
+    }
+    r.stage("redimensionamentos")
+    s.send("seq 1 20000\r")
+    r.resizeStorm()
+    s.settle(300)
+    if (!r.answers(15000)) {
+        return "sem resposta depois dos redimensionamentos durante a saída"
+    }
+    r.stage("redimensionamentos durante a saída")
+    // linha longa, apagada sem rodar
+    var line = ""
+    var size = 5 + r.draw(40)
+    i = 0
+    while (i < size) {
+        line = line + "abcdefghi 0123456789 abcdefghi 0123456789 abcdefghi 0123456789 "
+        i = i + 1
+    }
+    s.send(line)
+    s.settle(1500)
+    r.recover()
+    if (!r.answers(10000)) {
+        return "sem resposta depois de uma linha longa"
+    }
+    r.stage("linhas longas")
+    // digitado enquanto um programa fecha
+    s.send("stty raw -echo; sleep 0.6; stty sane\r")
+    s.settle(200 + r.draw(300))
+    if (!r.answers(5000)) {
+        return "o texto digitado enquanto o programa fechava se perdeu"
+    }
+    if (!r.answers(5000)) {
+        return "sem resposta depois do programa que fechou"
+    }
+    r.stage("programa que fecha")
+    // uma segunda janela abre e fecha; um shell dentro da primeira continua reconhecido
+    var other = stStart(exe, home)
+    other.send("exit 7\r")
+    var code = other.waitExit(10000)
+    other.finish()
+    if (code != 7) {
+        return "a segunda janela não fechou direito (código " + code + ")"
+    }
+    s.send("export A=\"$(declare -f __kofterm_late | cksum)\"; bash\r")
+    s.settle(700)
+    r.serial = r.serial + 1
+    s.send("[ \"$A\" = \"$(declare -f __kofterm_late | cksum)\" ] && echo r$((" + r.serial + "+0))z" + r.serial + "\r")
+    if (!s.expect("r" + r.serial + "z" + r.serial, 5000)) {
+        return "o shell aberto dentro da janela perdeu o preparo"
+    }
+    s.send("exit\r")
+    s.settle(300)
+    r.stage("segunda janela e shell dentro")
+    return ""
+}
+
+// Só dígitos, até 9 deles; -1 se não for um número.
+Int stressNumber(String t) {
+    if (t.length() == 0 || t.length() > 9) {
+        return -1
+    }
+    var n = 0
+    var i = 0
+    while (i < t.length()) {
+        var c = t.charAt(i) as Int
+        if (c < 48 || c > 57) {
+            return -1
+        }
+        n = n * 10 + (c - 48)
+        i = i + 1
+    }
+    return n
+}
+
+Int runStress(List<String> args) {
+    var minutes = 1
+    var seed = ((stNow() % 1000000L) as Int) + 1
+    if (args.size > 2) {
+        minutes = stressNumber(args.get(2))
+    }
+    if (args.size > 3) {
+        seed = stressNumber(args.get(3))
+    }
+    if (minutes < 1 || minutes > 600 || seed < 1) {
+        println("uso: kofterm stress [minutos, de 1 a 600] [sorteio]")
+        return 2
+    }
+    var exe = stExePath()
+    var base = "/tmp/kofterm-stress-" + randomToken().substring(0, 8)
+    mkdir(base, Sys.MODE_700)
+    var home = base + "/home"
+    mkdir(home, Sys.MODE_700)
+    println("KofTerm " + Version.NUMBER + " · estresse por " + minutes + " min · sorteio " + seed)
+
+    var r = StressRun()
+    r.seed = seed as Long
+    r.s = stStart(exe, home)
+    var end = stNow() + (minutes as Long) * 60000L
+    var rounds = 0
+    var failure = ""
+    var firstKb = 0
+    while (failure.length() == 0 && (rounds < 2 || stNow() < end)) {
+        failure = stressRound(r, exe, home)
+        rounds = rounds + 1
+        if (rounds == 1) {
+            // a primeira rodada enche a saída antiga: a memória é medida a partir daqui
+            firstKb = stRssKb(r.s.p.pid)
+            r.stages = listOf<String>()
+            r.grown = listOf<Int>()
+        }
+        if (rounds % 10 == 0) {
+            println("  rodada " + rounds + ": " + r.commands + " comandos, " + stRssKb(r.s.p.pid) + " KB")
+        }
+    }
+    var lastKb = stRssKb(r.s.p.pid)
+    var measured = rounds - 1
+    var perRound = 0
+    if (measured > 0) {
+        perRound = (lastKb - firstKb) / measured
+    }
+    var rep = StReport()
+    rep.check(failure.length() == 0, "" + rounds + " rodadas, " + r.commands + " comandos", "rodada " + rounds + ": " + failure)
+    if (failure.length() > 0) {
+        println("          para repetir: kofterm stress " + minutes + " " + seed)
+        println("          teclas sorteadas: " + r.typed)
+        println("          esperava: r" + r.serial + "z" + r.serial)
+        println("          fim da tela: " + stTail(r.s.out))
+        r.s.out = ""
+        r.s.settle(3000)
+        println("          3 s depois: " + stTail(r.s.out))
+        if (stAlive(r.s.p.pid)) {
+            println("          a janela continuava aberta")
+        } else {
+            println("          a janela tinha fechado sozinha")
+        }
+    } else {
+        r.s.send("exit 7\r")
+        var code = r.s.waitExit(10000)
+        rep.check(code == 7 && r.s.termRestored(), "a janela fecha e devolve o terminal", "código " + code)
+    }
+    println("  memória: de " + firstKb + " para " + lastKb + " KB, " + perRound + " KB por rodada, sem contar a primeira")
+    var g = 0
+    while (g < r.stages.size && measured > 0) {
+        println("    " + r.stages.get(g) + ": " + (r.grown.get(g) / measured) + " KB")
+        g = g + 1
+    }
+    println("  resposta mais lenta: " + r.slowest + " ms")
+    if (failure.length() == 0 && rounds >= Stress.MIN_ROUNDS) {
+        rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
+    }
+    r.s.finish()
+    stCleanup(home, base)
+    println("")
+    println("" + rep.passed + " ok, " + rep.failed + " falharam")
+    return rep.failed
+}

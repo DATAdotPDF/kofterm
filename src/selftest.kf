@@ -310,6 +310,20 @@ StSession stStart(String exe, String home) {
     return s
 }
 
+// Apaga a pasta temporária (só o que o próprio teste criou).
+stCleanup(String home, String base) {
+    var data = home + "/.local/share/kofterm"
+    for (var f in listFiles(data, "")) {
+        unlink(f)
+    }
+    rmdir(data)
+    rmdir(home + "/.local/share")
+    rmdir(home + "/.local")
+    unlink(home + "/.bash_history")
+    rmdir(home)
+    rmdir(base)
+}
+
 Int runSelftest() {
     var exe = stExePath()
     var base = "/tmp/kofterm-selftest-" + randomToken().substring(0, 8)
@@ -477,6 +491,10 @@ Int runSelftest() {
     var lateOk = s.expect("TARDE_49", 5000)
     s.send("echo VIVO_$((40+9))\r")
     rep.check(lateOk && s.expect("VIVO_49", 5000), "digitado enquanto o programa fecha", "o texto ficou preso ou grudou no comando seguinte")
+    // 8d. digitado junto com o Ctrl+C no prompt: o bash perdia a primeira letra
+    s.settle(600)
+    s.send("abc\u0003echo VIVO_$((40+11))\r")
+    rep.check(s.expect("VIVO_51", 5000), "digitado junto com o Ctrl+C", "a primeira letra se perdeu")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")
@@ -541,17 +559,7 @@ Int runSelftest() {
     rep.check(!joined.contains("falsa_456"), "linha com senha fora do histórico", "a senha foi gravada")
     rep.check(joined.contains("normal_"), "linha comum no histórico", "histórico vazio")
 
-    // apaga a pasta temporária (só o que o próprio teste criou)
-    var data = home + "/.local/share/kofterm"
-    for (var f in listFiles(data, "")) {
-        unlink(f)
-    }
-    rmdir(data)
-    rmdir(home + "/.local/share")
-    rmdir(home + "/.local")
-    unlink(home + "/.bash_history")
-    rmdir(home)
-    rmdir(base)
+    stCleanup(home, base)
 
     println("")
     println("" + rep.passed + " ok, " + rep.failed + " falharam")

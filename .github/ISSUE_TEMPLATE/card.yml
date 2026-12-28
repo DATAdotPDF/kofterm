@@ -1,0 +1,28 @@
+name: Card de trabalho
+description: Uma tarefa de uma versão, com critério de pronto
+labels: [card]
+body:
+  - type: input
+    id: objetivo
+    attributes:
+      label: Objetivo
+      description: O que muda para quem usa, em uma frase.
+    validations:
+      required: true
+  - type: textarea
+    id: pronto
+    attributes:
+      label: Critério de pronto
+      description: O que dá para conferir no fim. Um item por linha.
+      value: |
+        - [ ]
+        - [ ] Teste que falhava antes e passa agora
+        - [ ] Dois revisores conferiram
+        - [ ] Testes unitários e seis distros verdes
+    validations:
+      required: true
+  - type: input
+    id: arquivos
+    attributes:
+      label: Onde mexe
+      description: Arquivos ou partes. Dois cards na mesma parte não andam juntos.

@@ -1,4 +1,4 @@
-// Subcomandos: kofterm [contribute|check|install|update|uninstall|doctor|selftest|lang|version|help]
+// Subcomandos: kofterm [contribute|check|install|update|uninstall|doctor|selftest|stress|lang|version|help]
 // Sem argumentos, abre o terminal (main.kf).
 
 class Version {
@@ -17,6 +17,7 @@ printHelp() {
     println("  kofterm uninstall            remove o programa (seu historico fica, a menos que use --purge)")
     println("  kofterm doctor               confere a instalacao e mostra onde ficam seus dados")
     println("  kofterm selftest             testa o terminal: sinais, saidas grandes, marcador e historico")
+    println("  kofterm stress [minutos]     teste de estresse numa pasta temporaria (padrao: 1 minuto)")
     println("  kofterm lang [pt|en]         idioma das telas e do indice (portugues e o padrao)")
     println("  kofterm version              mostra a versao")
     println("")
@@ -385,6 +386,9 @@ Int runSubcommand(List<String> args) {
     }
     if (cmd == "selftest") {
         return runSelftest()
+    }
+    if (cmd == "stress") {
+        return runStress(args)
     }
     if (cmd == "doctor") {
         return runDoctor()
