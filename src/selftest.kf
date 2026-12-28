@@ -26,7 +26,7 @@ String stExePath() {
     var n = readlink("/proc/self/exe", buf, 4095L)
     var p = ""
     if (n > 0L) {
-        p = strndup(buf, n)
+        p = textAt(buf, n)
     }
     free(buf)
     return p
@@ -108,7 +108,7 @@ class StSession {
             }
             i = i + 1L
         }
-        out = out + strndup(buf, n)
+        out = out + textAt(buf, n)
         // uma tela inteira redesenhada passa de 4 mil caracteres: guarda mais que isso, para nao descartar
         // o que veio logo antes dela (o pedido do mouse, por exemplo)
         if (out.length() > 16384) {
@@ -253,7 +253,7 @@ String stReadProc(String path) {
     var n = read(fd, buf, 4095L)
     var s = ""
     if (n > 0L) {
-        s = strndup(buf, n)
+        s = textAt(buf, n)
     }
     free(buf)
     close(fd)
@@ -518,9 +518,9 @@ Int runSelftest() {
         var link = malloc(256L)
         var ent = readdir(d)
         while (ent != 0L) {
-            var name = strndup(ent + 19L, strlen(ent + 19L))
+            var name = textAt(ent + 19L, strlen(ent + 19L))
             var n = readlink("/proc/" + s.p.pid + "/fd/" + name, link, 255L)
-            if (n > 0L && strndup(link, n).startsWith("socket:")) {
+            if (n > 0L && textAt(link, n).startsWith("socket:")) {
                 sockets = sockets + 1
             }
             ent = readdir(d)

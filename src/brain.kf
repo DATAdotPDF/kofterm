@@ -360,7 +360,7 @@ class Brain {
         }
         var ent = readdir(d)
         while (ent != 0L && matches.size < 500) {
-            var name = strndup(ent + 19L, strlen(ent + 19L))
+            var name = textAt(ent + 19L, strlen(ent + 19L))
             var hiddenOk = base.startsWith(".") || !name.startsWith(".")
             if (name != "." && name != ".." && hiddenOk && name.startsWith(base)) {
                 if (buffer.peek8(ent + 18L) == 4) {

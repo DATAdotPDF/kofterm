@@ -13,8 +13,9 @@
 extern "libc.so.6" malloc(Long n): Long
 extern "libc.so.6" free(Long p): void
 extern "libc.so.6" strdup(String s): Long
-// strndup devolvendo String: copia n bytes UTF-8 de um ponteiro cru para uma String do KOF.
-extern "libc.so.6" strndup(Long s, Long n): String
+// Devolve o proprio `d`, que o KOF copia para uma String. Use textAt, nunca strndup ou outra
+// funcao que aloca: o KOF copia o texto e nao libera o original.
+extern "libc.so.6" memmove(Long d, Long s, Long n): String
 extern "libc.so.6" strlen(Long s): Long
 extern "libc.so.6" setenv(String name, String value, Int overwrite): Int
 extern "libc.so.6" getenv(String name): String
@@ -94,4 +95,13 @@ class Sys {
     static Int MODE_755 = 493
     static Int SEEK_SET = 0
     static Int SEEK_END = 2
+}
+
+// Copia n bytes UTF-8 de um ponteiro cru para uma String do KOF.
+String textAt(Long p, Long n) {
+    var tmp = malloc(n + 1L)
+    buffer.poke8(tmp + n, 0)
+    var s = memmove(tmp, p, n)
+    free(tmp)
+    return s
 }

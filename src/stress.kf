@@ -11,9 +11,13 @@
 class Stress {
     static Int BURST = 25 // comandos por rodada
     static Int KEYS = 60 // teclas sorteadas por rodada
-    // Memória por rodada. Medido em 28/12/2026: 1,7 a 2,2 MB; antes de as linhas serem
-    // reaproveitadas ao mudar o tamanho da janela, 7 a 10 MB.
+    // Memória por rodada. Uma execução curta mede quase só o aquecimento (1 a 3 MB por rodada);
+    // antes de as linhas serem reaproveitadas ao mudar o tamanho da janela, eram 7 a 10 MB.
     static Int KB_LIMIT = 4000
+    // Depois do aquecimento a memória tem de parar. Medido em 28/12/2026 na segunda metade de
+    // 5 minutos: 1.350 KB por rodada na 0.9.3, sem as limpezas nas pausas (main.kf).
+    static Int STEADY_ROUNDS = 16
+    static Int STEADY_KB = 700
     static Int MIN_ROUNDS = 4 // roda pelo menos estas, para a medida da memória valer
 }
 
@@ -349,9 +353,11 @@ Int runStress(List<String> args) {
     var rounds = 0
     var failure = ""
     var firstKb = 0
+    var kbs = listOf<Int>() // memória no fim de cada rodada
     while (failure.length() == 0 && (rounds < Stress.MIN_ROUNDS || stNow() < end)) {
         failure = stressRound(r, exe, home)
         rounds = rounds + 1
+        kbs.add(stRssKb(r.s.p.pid))
         if (rounds == 1) {
             // a primeira rodada enche a saída antiga: a memória é medida a partir daqui
             firstKb = stRssKb(r.s.p.pid)
@@ -397,6 +403,11 @@ Int runStress(List<String> args) {
     println("  resposta mais lenta: " + r.slowest + " ms")
     if (failure.length() == 0) {
         rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
+        if (rounds >= Stress.STEADY_ROUNDS) {
+            var half = rounds / 2
+            var late = (kbs.get(rounds - 1) - kbs.get(half - 1)) / (rounds - half)
+            rep.check(late <= Stress.STEADY_KB, "memória estável na segunda metade: " + late + " KB por rodada", "" + late + " KB por rodada, o limite é " + Stress.STEADY_KB)
+        }
     }
     r.s.finish()
     stCleanup(home, base)

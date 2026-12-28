@@ -243,7 +243,7 @@ String windowVersionNote() {
     if (p == 0L) {
         return ""
     }
-    var v = strndup(p, strlen(p))
+    var v = textAt(p, strlen(p))
     if (v == Version.NUMBER) {
         return ""
     }
@@ -261,7 +261,7 @@ String absolutePath(String path) {
     if (p == 0L) {
         return path
     }
-    var out = strndup(p, strlen(p))
+    var out = textAt(p, strlen(p))
     free(p)
     return out
 }
@@ -293,6 +293,7 @@ Int runUpdate() {
         println("")
         println("  1. Baixe o kofterm-X.Y.Z-linux-x86_64.tar.gz novo e o SHA256SUMS de")
         println("     " + releases)
+        println("     Se já houver um SHA256SUMS antigo na pasta de downloads, apague antes.")
         println("  2. Na pasta onde baixou, rode (troque X.Y.Z pelo número da versão):")
         println("")
         println("  sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-X.Y.Z-linux-x86_64.tar.gz && ./kofterm-X.Y.Z-linux-x86_64/kofterm install")
@@ -303,6 +304,7 @@ Int runUpdate() {
         println("    git pull && ./install.sh")
         println("")
         println("  Pela release pronta: baixe o .tar.gz novo e o SHA256SUMS de " + releases)
+        println("    (apague antes um SHA256SUMS antigo da pasta de downloads)")
         println("    sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-X.Y.Z-linux-x86_64.tar.gz && ./kofterm-X.Y.Z-linux-x86_64/kofterm install")
     }
     println("")

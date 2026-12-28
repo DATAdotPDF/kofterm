@@ -78,14 +78,14 @@ List<String> loadLines(String path) {
         while (i < got) {
             if (buffer.peek8(buf + i) == 10) {
                 if (i > start) {
-                    lines.add(strndup(buf + start, i - start))
+                    lines.add(textAt(buf + start, i - start))
                 }
                 start = i + 1L
             }
             i = i + 1L
         }
         if (got > start) {
-            lines.add(strndup(buf + start, got - start))
+            lines.add(textAt(buf + start, got - start))
         }
         free(buf)
     }
@@ -101,7 +101,7 @@ String bytesToString(List<Int> bytes) {
         buffer.poke8(p + i, bytes.get(i))
         i = i + 1
     }
-    var s = strndup(p, n as Long)
+    var s = textAt(p, n as Long)
     free(p)
     return s
 }
@@ -118,7 +118,7 @@ String ringToString(Long ring, Long size, Long pos, Long len) {
         buffer.poke8(tmp + i, buffer.peek8(ring + (start + i) % size))
         i = i + 1L
     }
-    var s = strndup(tmp, len)
+    var s = textAt(tmp, len)
     free(tmp)
     return s
 }
@@ -150,7 +150,7 @@ String exeDir() {
     var n = readlink("/proc/self/exe", buf, 4095L)
     var path = ""
     if (n > 0L) {
-        path = strndup(buf, n)
+        path = textAt(buf, n)
     }
     free(buf)
     var cut = path.length()
@@ -244,7 +244,7 @@ List<String> listFiles(String dir, String suffix) {
     }
     var ent = readdir(d)
     while (ent != 0L) {
-        var name = strndup(ent + 19L, strlen(ent + 19L))
+        var name = textAt(ent + 19L, strlen(ent + 19L))
         if (name.endsWith(suffix) && buffer.peek8(ent + 18L) != 4) {
             out.add(dir + "/" + name)
         }
@@ -293,7 +293,7 @@ List<String> commandArgs() {
     var i = 0L
     while (i < n) {
         if (buffer.peek8(buf + i) == 0) {
-            args.add(strndup(buf + start, i - start))
+            args.add(textAt(buf + start, i - start))
             start = i + 1L
         }
         i = i + 1L

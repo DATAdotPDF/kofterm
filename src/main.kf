@@ -5,6 +5,9 @@
 
 class Loop {
     static Long CHUNK = 4096L
+    // trabalho feito (voltas do laco, com peso extra para texto colado e mudanca de tamanho)
+    static Int CLEAN_IDLE = 32 // ate limpar a memoria numa pausa
+    static Int CLEAN_MAX = 512 // ate limpar mesmo sem pausa
 }
 
 List<Int> toList(Long buf, Long n) {
@@ -144,6 +147,7 @@ main() {
         buffer.poke32(fds + 8L, child.master)
         buffer.poke32(fds + 16L, sfd)
         var running = true
+        var work = 0 // trabalho desde a ultima limpeza da memoria
         while (running) {
             // o prompt nao voltou em 1 s: solta as teclas, mesmo com o bash escrevendo sem parar,
             // para um novo Ctrl+C poder chegar
@@ -174,7 +178,20 @@ main() {
                 buffer.poke64(holdWait + 8L, (left % 1000L) * 1000000L)
                 wait = holdWait
             }
-            var ready = ppoll(fds, 3L, wait, 0L)
+            // o KOF so limpa a memoria sozinho depois de crescer mais 1 MB, que ele nao devolve
+            // (docs/KOF_FINDINGS.md). Limpando antes, nas pausas, o tamanho fica parado
+            var ready = 0
+            if (work >= Loop.CLEAN_IDLE) {
+                ready = ppoll(fds, 3L, noWait, 0L)
+                if (ready == 0 || work >= Loop.CLEAN_MAX) {
+                    time.collect()
+                    work = 0
+                }
+            }
+            if (ready == 0) {
+                ready = ppoll(fds, 3L, wait, 0L)
+            }
+            work = work + 1
             if (ready == 0 && !session.holding) {
                 brain.learnSome(2)
             }
@@ -246,6 +263,7 @@ main() {
                         running = false
                     } else if (session.editing) {
                         session.onKeys(keys.decode(toList(buf, n)))
+                        work = work + 4 + ((n / 16L) as Int)
                         // texto colado chega em pedacos: desenha quando nao ha mais nada esperando
                         buffer.poke32(fds + 4L, Sys.POLLIN)
                         if (ppoll(fds, 1L, noWait, 0L) <= 0) {
@@ -265,6 +283,7 @@ main() {
                         if (winsizeGet(Sys.STDOUT, ws)) {
                             // a sessao repassa ao bash o tamanho da area dele (sem o painel)
                             session.onResize(winRows(ws), winCols(ws))
+                            work = work + Loop.CLEAN_IDLE
                         }
                     } else if (sig == Sys.SIGHUP || sig == Sys.SIGTERM) {
                         kill(child.pid, Sys.SIGHUP)

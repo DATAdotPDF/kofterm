@@ -192,6 +192,35 @@ causa da lentidão ao colar linhas longas. **Contorno:** recortar com `substring
 
 ---
 
+## 11. A memória do native cresce para sempre, 1 MB por limpeza (ainda não reportado)
+
+Um laço que só cria objetos e os abandona, medido em 28/12/2026 com o KOF 0.9.0:
+
+| 12 milhões de voltas | Começo | Fim |
+|---|---|---|
+| `P(i, i)` | 7,5 MB | 42 MB |
+| `"abc" + i + "def"` | 11,6 MB | 96 MB |
+
+O mesmo laço (6 milhões de voltas) com `time.collect()` a cada 10 mil voltas não cresce nada: 5.456 KB do começo ao fim, sem
+gastar mais tempo. **Causa**, lida em `RuntimeMemory.java`: quando a lista de blocos livres acaba,
+`kof_alloc` só limpa se a memória já cresceu 1 MiB desde a última limpeza (o ritmo da #781). Cada
+limpeza custa 1 MiB novo, que nunca volta. O total cresce mais ou menos com a raiz quadrada do que
+foi alocado: devagar, mas sem parar.
+**Contorno:** `time.collect()` nas pausas do laço principal (`main.kf`). No KofTerm, a pior limpeza
+levou 8 ms.
+**Sugestão:** contar o que foi alocado desde a última limpeza, e não só o crescimento da memória.
+
+---
+
+## 12. `extern` que devolve `String` não libera o texto do C (comportamento a documentar)
+
+O KOF copia o `char*` devolvido e não chama `free`. Isso está certo para `getenv`, mas com `strndup`
+cada chamada deixa a cópia do C para trás: 12 milhões de chamadas passaram de 10 para 427 MB.
+**Contorno:** `memmove(d, s, n): String`, que devolve o próprio `d`, e depois `free(d)` (`textAt` em
+`00_libc.kf`): 1,6 milhão de cópias sem crescer.
+
+---
+
 ## Outras observações (não são bugs, mas valem para a documentação)
 
 - `charAt(i)` devolve um caractere, não `String`: `s.charAt(0) == " "` é sempre falso. Usar

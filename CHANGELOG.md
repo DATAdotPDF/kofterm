@@ -4,6 +4,14 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+### Fixed
+- Memory no longer keeps growing in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
+- Listing files while you type no longer leaves a copy of each name in memory
+- `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked
+
+### Changed
+- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 5 minutes)
+
 ## [0.9.3] - 28/12/2026
 
 One important fix for people who export `HISTFILE` and run `kofterm selftest`, and four problems found by a new stress test and by two reviewers.
