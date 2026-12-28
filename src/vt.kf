@@ -250,17 +250,56 @@ class Vt {
         return r
     }
 
+    // Linhas fora de uso, reaproveitadas quando o tamanho muda: criar outras a cada mudanca
+    // fazia a memoria crescer sem parar (o coletor do KOF native nao devolve as antigas).
+    List<VtRow> spare = listOf<VtRow>()
+
+    // Deixa a linha com a largura atual, mantendo o que couber.
+    VtRow fitRow(VtRow row) {
+        while (row.ch.size < cols) {
+            row.ch.add(SPACE)
+            row.at.add(EMPTY)
+        }
+        while (row.ch.size > cols) {
+            row.ch.remove(row.ch.size - 1)
+            row.at.remove(row.at.size - 1)
+        }
+        return row
+    }
+
+    VtRow takeRow() {
+        if (spare.size == 0) {
+            return blankRow()
+        }
+        var row = spare.get(spare.size - 1)
+        spare.remove(spare.size - 1)
+        fitRow(row)
+        var i = 0
+        while (i < cols) {
+            row.ch.set(i, SPACE)
+            row.at.set(i, EMPTY)
+            i = i + 1
+        }
+        return row
+    }
+
     init(Int r, Int c) {
         buildTables()
         rows = r
         cols = c
+        for (var row in main) {
+            spare.add(row)
+        }
+        for (var row in alt) {
+            spare.add(row)
+        }
         main = listOf<VtRow>()
         alt = listOf<VtRow>()
         dirty = listOf<Boolean>()
         var i = 0
         while (i < rows) {
-            main.add(blankRow())
-            alt.add(blankRow())
+            main.add(takeRow())
+            alt.add(takeRow())
             dirty.add(true)
             i = i + 1
         }
@@ -304,29 +343,33 @@ class Vt {
             shift = cy - r + 1
         }
         // as linhas que nao cabem mais em cima viram saida antiga
+        cols = c
+        main = listOf<VtRow>()
+        alt = listOf<VtRow>()
         var s = 0
         while (s < shift && s < oldRows) {
-            keepPast(oldMain.get(s))
+            spare.add(keepPast(oldMain.get(s)))
+            spare.add(oldAlt.get(s))
             s = s + 1
         }
         init(r, c)
         var i = 0
-        while (i < r && i + shift < oldRows) {
-            copyRow(oldMain.get(i + shift), main.get(i))
-            copyRow(oldAlt.get(i + shift), alt.get(i))
+        while (i + shift < oldRows) {
+            var fromMain = fitRow(oldMain.get(i + shift))
+            var fromAlt = fitRow(oldAlt.get(i + shift))
+            if (i < r) {
+                spare.add(main.get(i))
+                spare.add(alt.get(i))
+                main.set(i, fromMain)
+                alt.set(i, fromAlt)
+            } else {
+                spare.add(fromMain)
+                spare.add(fromAlt)
+            }
             i = i + 1
         }
         cy = clampInt(cyBefore - shift, 0, r - 1)
         cx = clampInt(cxBefore, 0, c - 1)
-    }
-
-    copyRow(VtRow from, VtRow to) {
-        var j = 0
-        while (j < to.ch.size && j < from.ch.size) {
-            to.ch.set(j, from.ch.get(j))
-            to.at.set(j, from.at.get(j))
-            j = j + 1
-        }
     }
 
     // ---------- entrada ----------
@@ -648,10 +691,7 @@ class Vt {
         var old = past.get(pastStart)
         past.set(pastStart, row)
         pastStart = (pastStart + 1) % PAST_MAX
-        if (old.ch.size != cols) {
-            return blankRow() // guardada antes de a janela mudar de largura
-        }
-        return old
+        return fitRow(old) // pode ter sido guardada com outra largura
     }
 
     // Linha i da saida antiga (0 = a mais antiga guardada).
@@ -1411,6 +1451,24 @@ test "saida antiga guarda as ultimas linhas, sem a tela alternativa" {
     assert(vtPastText(v, 1999) == "l2008", "encolher guarda a de cima")
     v.feedAll(vtBytes("x\r\ny\r\nz\r\n"))
     assert(v.pastRow(1999).ch.size == 12, "linha nova com a largura nova")
+}
+
+test "mudar de tamanho reaproveita as linhas" {
+    var v = vtNew(4, 10)
+    v.feedAll(vtBytes("um\r\ndois\r\ntres"))
+    var k = 0
+    while (k < 40) {
+        v.resizeKeepCursor(3 + k % 6, 8 + k % 7)
+        k = k + 1
+    }
+    var total = v.main.size + v.alt.size + v.spare.size + v.pastCount
+    v.resizeKeepCursor(8, 20)
+    v.resizeKeepCursor(4, 10)
+    v.resizeKeepCursor(8, 20)
+    assert(v.main.size + v.alt.size + v.spare.size + v.pastCount == total, "nenhuma linha nova")
+    assert(v.main.get(0).ch.size == 20 && v.main.get(7).at.size == 20, "largura certa")
+    assert(v.vtTrimmed(0) == "um" && v.vtTrimmed(1) == "dois" && v.vtTrimmed(2) == "tres", "conteudo mantido")
+    assert(v.vtTrimmed(7) == "", "linha reaproveitada vem vazia")
 }
 
 test "responde a pergunta de posicao do cursor" {

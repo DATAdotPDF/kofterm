@@ -124,6 +124,9 @@ main() {
     var noWait = malloc(16L) // timespec zerado
     buffer.poke64(noWait, 0L)
     buffer.poke64(noWait + 8L, 0L)
+    var holdWait = malloc(16L) // 1 s, enquanto o prompt nao volta depois de um Ctrl+C
+    buffer.poke64(holdWait, 1L)
+    buffer.poke64(holdWait + 8L, 0L)
     var buf = malloc(Loop.CHUNK)
     var info = malloc(Sys.SIGINFO_SIZE)
     // o fim da saida do comando (ate 2 KB, em bytes crus) ajuda a sugerir "sudo ..." depois
@@ -145,7 +148,7 @@ main() {
         var running = true
         while (running) {
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
-            if (holdKeys) {
+            if (holdKeys || session.holding) {
                 buffer.poke32(fds + 4L, 0)
             }
             buffer.poke32(fds + 12L, Sys.POLLIN)
@@ -156,8 +159,14 @@ main() {
             if (brain.learning() && session.editing) {
                 wait = noWait
             }
+            if (session.holding) {
+                wait = holdWait
+            }
             var ready = ppoll(fds, 3L, wait, 0L)
-            if (ready == 0) {
+            if (ready == 0 && session.holding) {
+                // o prompt nao voltou em 1 s: solta as teclas, para um novo Ctrl+C poder chegar
+                session.releaseHeld()
+            } else if (ready == 0) {
                 brain.learnSome(2)
             }
             if (ready > 0) {
@@ -203,6 +212,7 @@ main() {
                                 tailLen = 0L
                                 session.onPrompt(scanner.status(), bytesToString(scanner.cwdBytes()), scanner.euid() == 0)
                                 holdKeys = false
+                                session.releaseHeld()
                                 if (lateMarked) {
                                     unlink(latePath)
                                     lateMarked = false
@@ -219,7 +229,7 @@ main() {
                         session.afterOutput()
                     }
                 }
-                if (running && !holdKeys && buffer.peek8(fds + 6L) != 0) {
+                if (running && !holdKeys && !session.holding && buffer.peek8(fds + 6L) != 0) {
                     var n = read(Sys.STDIN, buf, Loop.CHUNK)
                     if (n <= 0L) {
                         // terminal de fora fechou: avisa o bash como um terminal faria

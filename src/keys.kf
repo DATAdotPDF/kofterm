@@ -134,6 +134,10 @@ class KeyDecoder {
             out.add(Key(K.WORD_RIGHT, 0))
             return 2
         }
+        if (b1 == 3 || b1 == 27) { // Esc e logo depois Ctrl+C ou outro Esc, lidos juntos
+            out.add(Key(K.ESC, 0))
+            return 1
+        }
         if (b1 != 91) { // nao e CSI: ignora o ESC sozinho
             out.add(Key(K.IGNORE, 27))
             return 1
@@ -322,6 +326,13 @@ test "utf8 de dois bytes" {
     var d = KeyDecoder()
     var ks = d.decode(listOf(195, 167)) // c cedilha
     assert(ks.size == 1 && ks.get(0).code == 231, "codepoint 231")
+}
+
+test "esc e ctrl-c lidos juntos sao duas teclas" {
+    var ks = KeyDecoder().decode(listOf(27, 3))
+    assert(ks.size == 2 && ks.get(0).kind == K.ESC && ks.get(1).kind == K.CTRL_C, "esc, ctrl-c")
+    ks = KeyDecoder().decode(listOf(27, 27, 91, 65))
+    assert(ks.size == 2 && ks.get(0).kind == K.ESC && ks.get(1).kind == K.UP, "esc, seta")
 }
 
 test "ctrl-r, ctrl-g, F3 e shift+page up" {
