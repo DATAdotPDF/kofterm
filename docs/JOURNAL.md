@@ -230,6 +230,7 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 - `install.sh` failed on fresh systems without the C development files. A line taller than the window closed KofTerm, and one above 4,094 bytes ran cut. G0 and G1 character tables were mixed, which garbled the text after `nano` inside tmux.
 - The first run on the six systems failed on four of them, all in the long-line check. KofTerm had not closed: each pasted letter copied the whole line, and the danger check built its text letter by letter. 7,000 letters went from 2.3 s to 0.24 s of processor time on the VM.
 - Text typed while vim closed was joined to the next command. In raw mode Enter is not a line end, so the text stayed in the terminal queue, and Bash without readline read it together with the next line. The prompt hook now asks KofTerm for an end marker, reads what is left and sends it back, and KofTerm types it again. Typed around the exact closing moment, 33 of 33 were right, against 15 of 33 before.
+- The last check, inside a real `sudo -i`, lost typed text. The setup files that carry the prompt token were shared by all windows, so a shell started in an older window got the token of the newer one and was not recognized. Each window now has its own files. With a second window open, 20 of 20 were right in the real root shell.
 
 ### KOF 0.9.0
 - The four problems reported in October are fixed there, and so is finding #6. KofTerm builds with it unchanged and passes 27/27. It is a pre-release, so 0.9.2 stays on KOF 0.6.6.
