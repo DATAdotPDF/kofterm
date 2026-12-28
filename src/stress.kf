@@ -5,7 +5,8 @@
 // longas, redimensionamentos, texto digitado enquanto um programa fecha e uma segunda janela.
 // Depois de cada etapa ela tem de responder. No fim, a memória ganha por rodada tem de ficar
 // abaixo do limite. O sorteio aparece na tela: com o mesmo número, as teclas são as mesmas.
-// As teclas sorteadas nunca incluem Enter, então nada além dos `echo` do teste é executado.
+// As teclas sorteadas nunca incluem Enter, e a linha é cancelada antes de cada comando do teste.
+// Por segurança, tudo roda dentro da pasta temporária.
 
 class Stress {
     static Int BURST = 25 // comandos por rodada
@@ -13,7 +14,7 @@ class Stress {
     // Memória por rodada. Medido em 28/12/2026: 1,7 a 2,2 MB; antes de as linhas serem
     // reaproveitadas ao mudar o tamanho da janela, 7 a 10 MB.
     static Int KB_LIMIT = 4000
-    static Int MIN_ROUNDS = 4 // com menos rodadas que isso a medida da memória é só ruído
+    static Int MIN_ROUNDS = 4 // roda pelo menos estas, para a medida da memória valer
 }
 
 class StressRun {
@@ -88,10 +89,13 @@ class StressRun {
         return "git"
     }
 
-    // Sai de qualquer tela aberta e limpa a linha.
+    // Sai de qualquer tela aberta e limpa a linha. O Esc sai da saída antiga ou do detalhe do F1,
+    // o primeiro Ctrl+C fecha a aba ou a busca, e o segundo cancela a linha.
     recover() {
         s.settle(200)
         s.send("\u001b")
+        s.settle(200)
+        s.send("\u0003")
         s.settle(200)
         s.send("\u0003")
         s.settle(300)
@@ -216,6 +220,20 @@ String stressRound(StressRun r, String exe, String home) {
     if (!r.answers(8000)) {
         return "sem resposta depois das teclas sorteadas"
     }
+    // detalhe do F1 aberto por cima de uma linha escrita: nada dela pode sobrar
+    s.settle(300)
+    s.send("true sobrou_1 git")
+    s.send("\u001bOP")
+    r.recover()
+    if (!r.answers(8000)) {
+        return "a linha sobrou depois de fechar o F1"
+    }
+    // digitado junto com o Ctrl+C
+    s.settle(300)
+    s.send("abc\u0003")
+    if (!r.answers(8000)) {
+        return "o texto digitado junto com o Ctrl+C se perdeu"
+    }
     r.stage("teclas sorteadas")
     // saída grande
     s.send("seq 1 20000\r")
@@ -273,7 +291,7 @@ String stressRound(StressRun r, String exe, String home) {
     s.send("export A=\"$(declare -f __kofterm_late | cksum)\"; bash\r")
     s.settle(700)
     r.serial = r.serial + 1
-    s.send("[ \"$A\" = \"$(declare -f __kofterm_late | cksum)\" ] && echo r$((" + r.serial + "+0))z" + r.serial + "\r")
+    s.send("declare -F __kofterm_late >/dev/null && [ \"$A\" = \"$(declare -f __kofterm_late | cksum)\" ] && echo r$((" + r.serial + "+0))z" + r.serial + "\r")
     if (!s.expect("r" + r.serial + "z" + r.serial, 5000)) {
         return "o shell aberto dentro da janela perdeu o preparo"
     }
@@ -324,11 +342,14 @@ Int runStress(List<String> args) {
     var r = StressRun()
     r.seed = seed as Long
     r.s = stStart(exe, home)
+    r.s.settle(300)
+    r.s.send("cd ~\r")
+    r.s.settle(300)
     var end = stNow() + (minutes as Long) * 60000L
     var rounds = 0
     var failure = ""
     var firstKb = 0
-    while (failure.length() == 0 && (rounds < 2 || stNow() < end)) {
+    while (failure.length() == 0 && (rounds < Stress.MIN_ROUNDS || stNow() < end)) {
         failure = stressRound(r, exe, home)
         rounds = rounds + 1
         if (rounds == 1) {
@@ -374,7 +395,7 @@ Int runStress(List<String> args) {
         g = g + 1
     }
     println("  resposta mais lenta: " + r.slowest + " ms")
-    if (failure.length() == 0 && rounds >= Stress.MIN_ROUNDS) {
+    if (failure.length() == 0) {
         rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
     }
     r.s.finish()

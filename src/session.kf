@@ -1308,6 +1308,7 @@ class Session {
     // Depois de um Ctrl+C no prompt, o bash perde a primeira letra que chega junto: o que vem
     // em seguida espera em `held` ate o prompt novo (o laco principal para de ler o teclado).
     Boolean holding = false
+    Long holdUntil = 0L
     List<Key> held = listOf<Key>()
 
     releaseHeld() {
@@ -1472,6 +1473,7 @@ class Session {
             render()
             sendByte(3)
             holding = true
+            holdUntil = stNow() + 1000L
             return
         } else if (kind == K.CTRL_D) {
             if (ed.line.length() == 0) {

@@ -8,6 +8,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - `kofterm stress [minutes]`, a stress test in a temporary folder. It mixes commands, random keys, resizing, long lines and a second window, and measures memory. With the same draw number, the keys repeat
 
 ### Fixed
+- `kofterm selftest` no longer touches your Bash history when you export `HISTFILE`. Up to 0.9.2 it could add its own commands there and shorten the file
 - Text that arrives together with Ctrl+C at the prompt no longer loses its first letter (plain Bash loses it too)
 - Esc followed at once by Ctrl+C is read as two keys
 - Changing the window size many times no longer makes memory grow: the lines are reused

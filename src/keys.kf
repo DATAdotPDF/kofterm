@@ -134,7 +134,10 @@ class KeyDecoder {
             out.add(Key(K.WORD_RIGHT, 0))
             return 2
         }
-        if (b1 == 3 || b1 == 27) { // Esc e logo depois Ctrl+C ou outro Esc, lidos juntos
+        // Esc e logo depois Ctrl+C ou outro Esc, lidos juntos. ESC ESC [ e ESC ESC O sao Alt+seta
+        // em alguns terminais: a seta continua valendo sozinha.
+        var altArrow = b1 == 27 && i + 2 < all.size && (all.get(i + 2) == 91 || all.get(i + 2) == 79)
+        if (b1 == 3 || b1 == 27 && !altArrow) {
             out.add(Key(K.ESC, 0))
             return 1
         }
@@ -332,7 +335,7 @@ test "esc e ctrl-c lidos juntos sao duas teclas" {
     var ks = KeyDecoder().decode(listOf(27, 3))
     assert(ks.size == 2 && ks.get(0).kind == K.ESC && ks.get(1).kind == K.CTRL_C, "esc, ctrl-c")
     ks = KeyDecoder().decode(listOf(27, 27, 91, 65))
-    assert(ks.size == 2 && ks.get(0).kind == K.ESC && ks.get(1).kind == K.UP, "esc, seta")
+    assert(ks.size == 2 && ks.get(0).kind == K.IGNORE && ks.get(1).kind == K.UP, "alt+seta")
 }
 
 test "ctrl-r, ctrl-g, F3 e shift+page up" {

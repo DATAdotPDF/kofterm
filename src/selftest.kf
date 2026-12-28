@@ -46,6 +46,11 @@ StPty stSpawn(String exe, String home) {
         setenv("HOME", home, 1)
         setenv("TERM", "xterm-256color", 1)
         unsetenv("KOFTERM")
+        // exportadas por quem usa, fariam o bash do teste ler e regravar o historico de verdade
+        unsetenv("HISTFILE")
+        unsetenv("HISTFILESIZE")
+        unsetenv("HISTSIZE")
+        unsetenv("PROMPT_COMMAND")
         var argv = malloc(16L)
         var path = strdup(exe)
         buffer.poke64(argv, path)
@@ -63,6 +68,7 @@ StPty stSpawn(String exe, String home) {
 }
 
 class StSession {
+    Boolean reaped = false // o processo ja terminou e o pid nao e mais nosso
     StPty p = StPty(-1, -1)
     String out = ""
     Long buf = 0L
@@ -174,9 +180,10 @@ class StSession {
         var st = malloc(8L)
         var end = stNow() + (ms as Long)
         var code = -1
-        while (stNow() < end && code < 0) {
+        while (!reaped && stNow() < end && code < 0) {
             buffer.poke32(st, 0)
             if (waitpid(p.pid, st, St.WNOHANG) == p.pid) {
+                reaped = true
                 var low = buffer.peek8(st)
                 if (low == 0) {
                     code = buffer.peek8(st + 1L)
@@ -218,9 +225,12 @@ class StSession {
     }
 
     finish() {
-        if (waitExit(10) < 0) {
+        if (!reaped && waitExit(10) < 0) {
+            // o bash de dentro tem de sair antes de a pasta temporaria ser apagada
+            var inner = childPid()
             stKill(p.pid, 9)
             waitExit(2000)
+            stGone(inner, 3000)
         }
         if (p.master >= 0) {
             close(p.master)
@@ -331,6 +341,10 @@ Int runSelftest() {
     var home = base + "/home"
     mkdir(home, Sys.MODE_700)
     var rep = StReport()
+    // faz o papel do historico de verdade de quem exporta HISTFILE: tem de terminar intacto
+    var realHist = base + "/historico"
+    saveFile(realHist, "comando de verdade\n")
+    setenv("HISTFILE", realHist, 1)
     println("KofTerm " + Version.NUMBER + " · autoteste do PTY (pasta temporária " + base + ")")
 
     // 1. código de saída repassado e terminal restaurado
@@ -559,6 +573,9 @@ Int runSelftest() {
     rep.check(!joined.contains("falsa_456"), "linha com senha fora do histórico", "a senha foi gravada")
     rep.check(joined.contains("normal_"), "linha comum no histórico", "histórico vazio")
 
+    var kept = loadLines(realHist)
+    rep.check(kept.size == 1 && kept.get(0) == "comando de verdade", "historico do bash de fora intacto", "o teste mexeu no HISTFILE")
+    unlink(realHist)
     stCleanup(home, base)
 
     println("")

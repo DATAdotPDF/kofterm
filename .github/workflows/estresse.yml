@@ -38,4 +38,7 @@ jobs:
         env:
           MINUTOS: ${{ inputs.minutos }}
           SORTEIO: ${{ github.run_number }}${{ matrix.janela }}
-        run: ./build/kofterm/Default/Main stress "$MINUTOS" "$SORTEIO"
+        run: |
+          case "$MINUTOS" in ''|*[!0-9]*) echo "::error::minutos tem de ser um número"; exit 2 ;; esac
+          if [ "$MINUTOS" -gt 300 ]; then echo "::error::o máximo é 300 minutos"; exit 2; fi
+          ./build/kofterm/Default/Main stress "$MINUTOS" "$SORTEIO"
