@@ -4,6 +4,10 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+### Changed
+- KofTerm is now built and tested with KOF 0.9.0 (a pre-release), instead of 0.6.6. The 0.9.2 package was built with 0.6.6
+- `./install.sh` stops when the installed KOF is 0.8.1, because programs built with it sometimes close when opening ([Kof4j#1220](https://github.com/KofLang/Kof4j/issues/1220))
+
 ## [0.9.2] - 28/12/2026
 
 Twelve problems fixed after a long stress test, now also tested on six Linux systems.

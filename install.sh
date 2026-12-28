@@ -9,11 +9,12 @@
 #       ./install.sh --yes    (não pergunta)
 set -euo pipefail
 
-KOF_VERSION="0.6.6"
-# SHA-256 da release oficial kof-0.6.6-linux-x86_64.tar.gz (github.com/KofLang/Kof4j),
+KOF_VERSION="0.9.0"
+KOF_BUILD="${KOF_VERSION}%2B2026.12.25" # %2B é o "+" do nome da release
+# SHA-256 da release oficial kof-0.9.0+2026.12.25-linux-x86_64.tar.gz (github.com/KofLang/Kof4j),
 # fixado aqui para não depender só do arquivo de somas baixado do mesmo lugar.
-KOF_SHA256="96dd0d804c02e1e0f066dc0b53a4b1c385595d32820d97aeb77bb5dc772296f6"
-KOF_URL="https://github.com/KofLang/Kof4j/releases/download/kof-${KOF_VERSION}-linux-x86_64/kof-${KOF_VERSION}-linux-x86_64.tar.gz"
+KOF_SHA256="5fef0580377729f5367f890002a898a046b2c4576572f2f28051229d351010ec"
+KOF_URL="https://github.com/KofLang/Kof4j/releases/download/kof-${KOF_BUILD}-linux-x86_64/kof-${KOF_BUILD}-linux-x86_64.tar.gz"
 
 cd "$(dirname "$0")"
 
@@ -43,9 +44,17 @@ if [ -z "$KOF" ] && [ -x "$HOME/.local/share/kof/bin/kof" ]; then
   KOF="$HOME/.local/share/kof/bin/kof"
 fi
 
+# No KOF 0.8.1 os programas compilam, mas às vezes fecham ao abrir (KofLang/Kof4j#1220).
+if [ -n "$KOF" ] && [ "$("$KOF" version 2>/dev/null | head -1)" = "kof 0.8.1" ]; then
+  echo "O KOF instalado é o 0.8.1, e com ele o KofTerm fecha sozinho ao abrir." >&2
+  echo "Atualize o KOF para o ${KOF_VERSION} e rode ./install.sh de novo:" >&2
+  echo "  ${KOF_URL}" >&2
+  exit 1
+fi
+
 if [ -z "$KOF" ]; then
   echo "O KOF ${KOF_VERSION} não foi encontrado."
-  echo "Vou baixar a release oficial (cerca de 370 MB, inclui o próprio Java) de:"
+  echo "Vou baixar a release oficial (cerca de 395 MB, inclui o próprio Java) de:"
   echo "  ${KOF_URL}"
   echo "e conferir o SHA-256 antes de instalar em ~/.local/share/kof."
   if [ "${1:-}" != "--yes" ]; then

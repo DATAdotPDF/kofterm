@@ -95,7 +95,7 @@ Precisa de **Linux x86_64** (uma VM serve; o projeto é testado no Kali).
 ```bash
 git clone https://github.com/<seu-usuario>/kofterm
 cd kofterm
-./install.sh            # baixa o KOF 0.6.6 se faltar (pergunta antes) e instala o KofTerm
+./install.sh            # baixa o KOF 0.9.0 se faltar (pergunta antes) e instala o KofTerm
 ```
 
 Durante o desenvolvimento, compile e rode direto do repositório, sem instalar:

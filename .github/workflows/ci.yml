@@ -13,14 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Instalar KOF 0.6.6 (release oficial, SHA-256 fixo)
+      - name: Instalar KOF 0.9.0 (release oficial, SHA-256 fixo)
         run: |
           curl -fsSL -o kof.tar.gz \
-            https://github.com/KofLang/Kof4j/releases/download/kof-0.6.6-linux-x86_64/kof-0.6.6-linux-x86_64.tar.gz
-          echo "96dd0d804c02e1e0f066dc0b53a4b1c385595d32820d97aeb77bb5dc772296f6  kof.tar.gz" | sha256sum -c -
+            https://github.com/KofLang/Kof4j/releases/download/kof-0.9.0%2B2026.12.25-linux-x86_64/kof-0.9.0%2B2026.12.25-linux-x86_64.tar.gz
+          echo "5fef0580377729f5367f890002a898a046b2c4576572f2f28051229d351010ec  kof.tar.gz" | sha256sum -c -
           tar -xzf kof.tar.gz -C "$HOME"
           rm kof.tar.gz
-          echo "$HOME/kof-0.6.6-linux-x86_64/bin" >> "$GITHUB_PATH"
+          echo "$HOME/kof-0.9.0-linux-x86_64/bin" >> "$GITHUB_PATH"
 
       - name: Sem código de rede no KofTerm
         run: |

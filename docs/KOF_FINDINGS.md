@@ -32,7 +32,8 @@ já estão corrigidas no 0.9.0 (pré-lançamento).
   registrador fica sem valor. No 0.6.6, `"   ".trim()` encerra com falha de segmentação. **Contorno:** `trimmed()`, em
   `model.kf`. Com ele, o autoteste passa em 28 de 28 no 0.6.6 e, com o ambiente grande, no 0.8.1.
 
-Velocidade e memória do KofTerm são praticamente iguais nos três.
+Velocidade e memória do KofTerm são praticamente iguais nos três. Pedido de uma versão estável com as duas correções:
+[Kof4j#1260](https://github.com/KofLang/Kof4j/issues/1260). Desde então o projeto usa o 0.9.0.
 
 ---
 

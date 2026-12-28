@@ -10,7 +10,7 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-GPLv3-blue?style=flat-square" alt="GPLv3 license"></a>
-  <a href="https://github.com/KofLang/Kof4j"><img src="https://img.shields.io/badge/Built_with-KOF_0.6.6-f59e0b?style=flat-square" alt="Built with KOF 0.6.6"></a>
+  <a href="https://github.com/KofLang/Kof4j"><img src="https://img.shields.io/badge/Built_with-KOF_0.9.0-f59e0b?style=flat-square" alt="Built with KOF 0.9.0"></a>
   <img src="https://img.shields.io/badge/Platform-Linux_x86__64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x86_64">
   <img src="https://img.shields.io/badge/Network-none-22c55e?style=flat-square" alt="No network">
   <a href="https://github.com/DATAdotPDF/kofterm/releases/latest"><img src="https://img.shields.io/github/v/release/DATAdotPDF/kofterm?style=flat-square&label=Release&color=8b5cf6" alt="Latest published version"></a>
@@ -82,7 +82,7 @@ sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.2-linux-x86_64.
 
 ### From source, if you use git
 
-The installer builds with KOF 0.6.6. If KOF is missing, it asks before downloading it and checks its SHA-256.
+The installer builds with KOF 0.9.0. If KOF is missing, it asks before downloading it and checks its SHA-256.
 
 ```bash
 git clone https://github.com/DATAdotPDF/kofterm.git && cd kofterm && ./install.sh
