@@ -23,6 +23,10 @@ checagens. O `charAt` ficou muito mais rápido (32 mil letras: de 316 ms para me
 10 → [Kof4j#1259](https://github.com/KofLang/Kof4j/issues/1259).
 Texto enviado: [docs/issues/kof4j-0.9.0-drafts.md](issues/kof4j-0.9.0-drafts.md).
 
+**KOF 0.8.1 (estável mais nova em 28/12/2026): não serve para o KofTerm.** Compila, mas a janela fecha ao
+abrir com falha de segmentação (código 139) e o autoteste dá 12 de 28. Com o 0.9.0 (pré-lançamento), o mesmo
+código passa em 28 de 28, com velocidade e memória iguais às do 0.6.6. Causa não investigada.
+
 ---
 
 ## 1. `extern` com o nome de um builtin é desviado em silêncio
