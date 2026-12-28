@@ -20,6 +20,15 @@ ttyRaw(Int fd) {
     free(t)
 }
 
+// O programa que usa o terminal `fd` le tecla por tecla (vim, top, less)? No Linux, perguntar pelo
+// lado do KofTerm (master) devolve o modo do lado do programa.
+Boolean ttyIsRaw(Int fd) {
+    var t = malloc(Sys.TERMIOS_SIZE)
+    var raw = tcgetattr(fd, t) == 0 && buffer.peek8(t + 12L) / 2 % 2 == 0 // c_lflag sem ICANON
+    free(t)
+    return raw
+}
+
 ttyRestore(Int fd, Long saved) {
     tcsetattr(fd, Sys.TCSANOW, saved)
 }

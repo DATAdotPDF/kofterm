@@ -12,15 +12,13 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Inside tmux or screen, the text turned into line-drawing characters after closing programs such as `nano`. The two character tables are now kept apart, and every new prompt goes back to normal letters
 - `? quero o htop` found no recipe, and `? que arquivo é X` suggested searching for the file instead of showing its type
 - Long links in the index were cut and pointed to a page that does not exist. They now continue on the next line
+- Text typed at the very moment a full-screen program such as vim closed stayed hidden and was joined to the next command. It now goes back to the command line, as in plain Bash
 - Pasting a very long line froze the screen for seconds. 7,000 letters now take 0.2 s of processor time instead of 2.3 s
 - `./install.sh` failed with a linker error on a fresh Ubuntu, Debian or Fedora, after downloading KOF. It now checks the build tools first and says which packages to install
 
 ### Added
-- `kofterm selftest` has 26 checks: `bind` in `~/.bashrc`, an interrupted line drawing, a line taller than the window, and a line over the Linux limit
+- `kofterm selftest` has 27 checks: `bind` in `~/.bashrc`, an interrupted line drawing, text typed while a program closes, a line taller than the window, and a line over the Linux limit
 - CI installs KofTerm and runs the selftest on Ubuntu 22.04 and 24.04, Debian 12 and 13, Fedora and Arch
-
-### Known issues
-- Text typed at the very moment a full-screen program such as vim closes stays hidden and is joined to the next command. Rare (3 in 960 automated runs) and planned for the next version. If a command comes out joined to another, press Ctrl+C and type it again
 
 ## [0.9.1] - 23/10/2026
 

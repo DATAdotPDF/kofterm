@@ -14,6 +14,11 @@ Ambiente: KOF 0.6.6 (release oficial, SHA-256 conferido), Kali Linux x86_64, gli
 4 → [Kof4j#934](https://github.com/KofLang/Kof4j/issues/934).
 Texto enviado: [docs/issues/kof4j-drafts.md](issues/kof4j-drafts.md).
 
+**Conferidos no KOF 0.9.0 em 28/12/2026:** 1, 2, 3, 4 e 6 estão corrigidos. 5, 7 e 8 continuam; o 7
+já consta da lista de defeitos conhecidos do KOF. O KofTerm compila com o 0.9.0 e passa em 27 de 27
+checagens. O `charAt` ficou muito mais rápido (32 mil letras: de 316 ms para menos de 1 ms).
+Rascunhos da rodada nova: [docs/issues/kof4j-0.9.0-drafts.md](issues/kof4j-0.9.0-drafts.md).
+
 ---
 
 ## 1. `extern` com o nome de um builtin é desviado em silêncio
@@ -157,7 +162,17 @@ medido quanto cabe a cada parte.
 **Contorno:** gerar menos Strings temporárias e fazer o trabalho em fatias, quando ninguém digita.
 **Sugestão:** listas de blocos livres separadas por tamanho.
 
-O 0.9.0 também imprime linhas de depuração (`DBG1276 str-branch…`) durante o `kof build`.
+Reprodução pequena, no rascunho 2 da rodada nova: criar 1.500 itens passa de 0,25 s para 1,7 s
+conforme a memória viva cresce; na JVM fica em poucos milissegundos.
+
+---
+
+## 9. Juntar letras numa String é lento (native, ainda não reportado)
+
+`s = s + "a"` 16 mil vezes leva cerca de 1 s no native e 14 ms na JVM, no 0.6.6 e no 0.9.0. Foi a
+causa da lentidão ao colar linhas longas. **Contorno:** recortar com `substring` e inserir em blocos.
+
+## 10. O 0.9.0 imprime `DBG1276 str-branch…` a cada `s == "x"` compilado (ainda não reportado)
 
 ---
 

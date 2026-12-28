@@ -99,6 +99,42 @@ class PromptScanner {
         return true
     }
 
+    // O gancho do prompt tambem usa o marcador para tratar o que foi digitado enquanto um programa
+    // como o vim fechava (veja shellRc): "?" pergunta, "=" traz o texto em hexadecimal.
+    Boolean asksLate() {
+        var i = fieldStart(1)
+        return i < payload.size && payload.get(i) == 63
+    }
+
+    Boolean bringsLate() {
+        var i = fieldStart(1)
+        return i < payload.size && payload.get(i) == 61
+    }
+
+    // Os bytes que o marcador "=" traz.
+    addLate(List<Int> out) {
+        var i = fieldStart(1) + 1
+        while (i + 1 < payload.size) {
+            var hi = hexValue(payload.get(i))
+            var lo = hexValue(payload.get(i + 1))
+            if (hi < 0 || lo < 0) {
+                return
+            }
+            out.add(hi * 16 + lo)
+            i = i + 2
+        }
+    }
+
+    Int hexValue(Int c) {
+        if (c >= 48 && c <= 57) {
+            return c - 48
+        }
+        if (c >= 97 && c <= 102) {
+            return c - 87
+        }
+        return -1
+    }
+
     // Depois de um FLUSH: os bytes guardados ja foram repassados.
     clearHeld() {
         heldN = 0

@@ -130,6 +130,12 @@ main() {
     var tail = malloc(tailSize)
     var tailPos = 0L
     var tailLen = 0L
+    // teclas mandadas a um programa como o vim: o que sobrar quando ele fechar volta para a linha
+    // de comando (veja shellRc)
+    var latePath = lateFlag(dir, token)
+    var lateMarked = false
+    var late = listOf<Int>()
+    var holdKeys = false // o bash esta lendo a sobra: teclas novas esperam o prompt
     try {
         buffer.poke32(fds, Sys.STDIN)
         buffer.poke32(fds + 8L, child.master)
@@ -137,6 +143,9 @@ main() {
         var running = true
         while (running) {
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
+            if (holdKeys) {
+                buffer.poke32(fds + 4L, 0)
+            }
             buffer.poke32(fds + 12L, Sys.POLLIN)
             buffer.poke32(fds + 20L, Sys.POLLIN)
             // sem timeout: dorme ate ter tecla, saida do bash ou sinal. Enquanto falta reaprender
@@ -179,11 +188,27 @@ main() {
                                     k = k + 1
                                 }
                                 scanner.clearHeld()
+                            } else if (r == Feed.MARK && scanner.asksLate()) {
+                                session.sendByte(30)
+                                holdKeys = true
+                                i = i + 1L
+                            } else if (r == Feed.MARK && scanner.bringsLate()) {
+                                scanner.addLate(late)
+                                i = i + 1L
                             } else if (r == Feed.MARK) {
                                 session.brain.outputTail = ringToString(tail, tailSize, tailPos, tailLen).toLowerCase()
                                 tailPos = 0L
                                 tailLen = 0L
                                 session.onPrompt(scanner.status(), bytesToString(scanner.cwdBytes()), scanner.euid() == 0)
+                                holdKeys = false
+                                if (lateMarked) {
+                                    unlink(latePath)
+                                    lateMarked = false
+                                }
+                                if (late.size > 0) {
+                                    session.onKeys(KeyDecoder().decode(late))
+                                    late = listOf<Int>()
+                                }
                                 i = i + 1L
                             } else {
                                 i = i + 1L
@@ -192,7 +217,7 @@ main() {
                         session.afterOutput()
                     }
                 }
-                if (running && buffer.peek8(fds + 6L) != 0) {
+                if (running && !holdKeys && buffer.peek8(fds + 6L) != 0) {
                     var n = read(Sys.STDIN, buf, Loop.CHUNK)
                     if (n <= 0L) {
                         // terminal de fora fechou: avisa o bash como um terminal faria
@@ -206,6 +231,10 @@ main() {
                             session.flushRender()
                         }
                     } else {
+                        if (!lateMarked && ttyIsRaw(child.master)) {
+                            saveFile(latePath, "")
+                            lateMarked = true
+                        }
                         writeAll(child.master, buf, n)
                     }
                 }
@@ -229,6 +258,7 @@ main() {
         }
     } finally {
         session.shutdown()
+        unlink(latePath)
         ttyRestore(Sys.STDIN, saved)
     }
 
