@@ -11,7 +11,7 @@ class History {
     // (convencao do bash para "nao guarde isto").
     Boolean add(String cmd) {
         browse = -1
-        if (trimmed(cmd).length() == 0 || cmd.startsWith(" ")) {
+        if (histTrimmed(cmd).length() == 0 || cmd.startsWith(" ")) {
             return false
         }
         if (items.size > 0 && items.get(items.size - 1) == cmd) {
@@ -120,6 +120,18 @@ Boolean nameBefore(String a, String b) {
     return a.length() < b.length()
 }
 
+// Copia de `trimmed` (model.kf): este modulo e testado sozinho.
+String histTrimmed(String s) {
+    var i = 0
+    while (i < s.length()) {
+        if (s.charAt(i) as Int > 32) {
+            return s.trim()
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 test "nomes em ordem alfabetica" {
     assert(nameBefore("abc", "abd"), "letra")
     assert(nameBefore("ab", "abc"), "mais curto")
@@ -174,4 +186,9 @@ test "ctrl-r acha pelo meio, mais recente primeiro, sem repetir" {
 test "primeira palavra da sugestao" {
     assert(firstWord("grade -y") == "grade", "palavra")
     assert(firstWord(" -y --fix") == " -y", "com espaco")
+}
+
+test "texto so de espacos vira vazio" {
+    assert(histTrimmed("") == "" && histTrimmed("   ") == "", "vazio e espacos")
+    assert(histTrimmed(" a b ") == "a b", "com texto")
 }

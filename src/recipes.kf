@@ -65,12 +65,12 @@ class RecipeBook {
         var cur = Recipe()
         var has = false
         for (var raw in lines) {
-            var line = trimmed(raw)
+            var line = recipeTrimmed(raw)
             if (line.length() < 2 || line.startsWith(";")) {
                 continue
             }
             var tag = line.substring(0, 1)
-            var body = trimmed(line.substring(1, line.length()))
+            var body = recipeTrimmed(line.substring(1, line.length()))
             if (tag == "#") {
                 if (has) {
                     recipes.add(cur)
@@ -510,6 +510,18 @@ RecipeBook sampleBook() {
     return b
 }
 
+// Copia de `trimmed` (model.kf): este modulo e testado sozinho.
+String recipeTrimmed(String s) {
+    var i = 0
+    while (i < s.length()) {
+        if (s.charAt(i) as Int > 32) {
+            return s.trim()
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 test "pedido simples vira comando com a lacuna preenchida" {
     var r = sampleBook().search("quero instalar o htop", 3)
     assert(r.size >= 1, "achou")
@@ -648,4 +660,9 @@ test "a receita certa vence as parecidas" {
     assert(r.size >= 1 && r.get(0).command == "ip a", "ip")
     var f = sampleBook().search("procurar arquivo chamado relatorio", 3)
     assert(f.get(0).command == "find . -iname \"*relatorio*\"", "find com o nome")
+}
+
+test "texto so de espacos vira vazio" {
+    assert(recipeTrimmed("") == "" && recipeTrimmed("   ") == "", "vazio e espacos")
+    assert(recipeTrimmed(" a b ") == "a b", "com texto")
 }

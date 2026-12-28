@@ -1163,7 +1163,7 @@ class Vt {
         return out
     }
 
-    String trimmed(Int r) {
+    String vtTrimmed(Int r) {
         var t = textAt(r)
         var end = t.length()
         while (end > 0 && t.charAt(end - 1) as Int == 32) {
@@ -1288,25 +1288,37 @@ Vt vtNew(Int r, Int c) {
     return v
 }
 
+// Copia de `trimmed` (model.kf): este modulo e testado sozinho.
+String vtTrimmed(String s) {
+    var i = 0
+    while (i < s.length()) {
+        if (s.charAt(i) as Int > 32) {
+            return s.trim()
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 test "texto, quebra de linha e retorno" {
     var v = vtNew(5, 10)
     v.feedAll(vtBytes("ola\r\nmundo"))
-    assert(v.trimmed(0) == "ola", "linha 1")
-    assert(v.trimmed(1) == "mundo", "linha 2")
+    assert(v.vtTrimmed(0) == "ola", "linha 1")
+    assert(v.vtTrimmed(1) == "mundo", "linha 2")
     assert(v.cy == 1 && v.cx == 5, "cursor")
 }
 
 test "quebra automatica no fim da linha" {
     var v = vtNew(3, 4)
     v.feedAll(vtBytes("abcdef"))
-    assert(v.trimmed(0) == "abcd", "primeira")
-    assert(v.trimmed(1) == "ef", "continua embaixo")
+    assert(v.vtTrimmed(0) == "abcd", "primeira")
+    assert(v.vtTrimmed(1) == "ef", "continua embaixo")
 }
 
 test "rolagem quando passa da ultima linha" {
     var v = vtNew(3, 5)
     v.feedAll(vtBytes("1\r\n2\r\n3\r\n4"))
-    assert(v.trimmed(0) == "2" && v.trimmed(2) == "4", "subiu uma linha")
+    assert(v.vtTrimmed(0) == "2" && v.vtTrimmed(2) == "4", "subiu uma linha")
 }
 
 test "posicao, apagar linha e tela" {
@@ -1316,10 +1328,10 @@ test "posicao, apagar linha e tela" {
     v.feedAll(vtBytes("[1;4H"))
     v.feed(27)
     v.feedAll(vtBytes("[K"))
-    assert(v.trimmed(0) == "abc", "EL do cursor ao fim")
+    assert(v.vtTrimmed(0) == "abc", "EL do cursor ao fim")
     v.feed(27)
     v.feedAll(vtBytes("[2J"))
-    assert(v.trimmed(0) == "", "ED 2")
+    assert(v.vtTrimmed(0) == "", "ED 2")
 }
 
 test "cores viram atributos normalizados e reaproveitados" {
@@ -1351,8 +1363,8 @@ test "regiao de rolagem protege o resto" {
     v.feedAll(vtBytes("[2;4r"))
     v.feed(27)
     v.feedAll(vtBytes("[4;1Ha\r\nb\r\nc"))
-    assert(v.trimmed(0) == "topo", "fora da regiao ficou")
-    assert(v.trimmed(3) == "c", "rolou dentro")
+    assert(v.vtTrimmed(0) == "topo", "fora da regiao ficou")
+    assert(v.vtTrimmed(3) == "c", "rolou dentro")
 }
 
 test "tela alternativa volta intacta (vim, htop, less)" {
@@ -1362,10 +1374,10 @@ test "tela alternativa volta intacta (vim, htop, less)" {
     v.feedAll(vtBytes("[?1049h"))
     v.feed(27)
     v.feedAll(vtBytes("[HVIM")) // como o vim real: posiciona antes de desenhar
-    assert(v.trimmed(0) == "VIM", "na alternativa")
+    assert(v.vtTrimmed(0) == "VIM", "na alternativa")
     v.feed(27)
     v.feedAll(vtBytes("[?1049l"))
-    assert(v.trimmed(0) == "prompt$", "principal intacta")
+    assert(v.vtTrimmed(0) == "prompt$", "principal intacta")
     assert(v.cx == 7, "cursor restaurado")
 }
 
@@ -1374,7 +1386,7 @@ String vtPastText(Vt v, Int i) {
     for (var c in v.pastRow(i).ch) {
         out = out + c
     }
-    return trimmed(out)
+    return vtTrimmed(out)
 }
 
 test "saida antiga guarda as ultimas linhas, sem a tela alternativa" {
@@ -1388,7 +1400,7 @@ test "saida antiga guarda as ultimas linhas, sem a tela alternativa" {
     assert(v.pastCount == 2000, "cheio no limite")
     assert(vtPastText(v, 1999) == "l2007", "a mais nova")
     assert(vtPastText(v, 0) == "l8", "a mais antiga que coube")
-    assert(v.trimmed(0) == "l2008", "tela")
+    assert(v.vtTrimmed(0) == "l2008", "tela")
     v.feed(27)
     v.feedAll(vtBytes("[?1049h"))
     v.feedAll(vtBytes("a\r\nb\r\nc\r\nd\r\n"))
@@ -1413,12 +1425,12 @@ test "responde a pergunta de posicao do cursor" {
 test "utf8 e desenho de linhas" {
     var v = vtNew(2, 10)
     v.feedAll(listOf(195, 167, 195, 163)) // ç ã
-    assert(v.trimmed(0) == "çã", "acentos")
+    assert(v.vtTrimmed(0) == "çã", "acentos")
     v.feed(27)
     v.feedAll(vtBytes("(0qx"))
     v.feed(27)
     v.feedAll(vtBytes("(B"))
-    assert(v.trimmed(0) == "çã─│", "linhas DEC")
+    assert(v.vtTrimmed(0) == "çã─│", "linhas DEC")
     // tmux e screen: ESC ( B e ESC ) 0 ao abrir, SO desenha, SI volta para as letras
     var t = vtNew(2, 20)
     t.feed(27)
@@ -1429,7 +1441,7 @@ test "utf8 e desenho de linhas" {
     t.feedAll(vtBytes("qx"))
     t.feed(15)
     t.feedAll(vtBytes("ok"))
-    assert(t.trimmed(0) == "nano─│ok", "linhas DEC pela G1")
+    assert(t.vtTrimmed(0) == "nano─│ok", "linhas DEC pela G1")
 }
 
 test "modos repassados ao terminal real" {
@@ -1448,7 +1460,7 @@ test "titulo da janela e ignorado na tela" {
     v.feedAll(vtBytes("]0;meu titulo"))
     v.feed(7)
     v.feedAll(vtBytes("x"))
-    assert(v.trimmed(0) == "x", "nada do titulo na tela")
+    assert(v.vtTrimmed(0) == "x", "nada do titulo na tela")
     assert(v.title == "meu titulo", "titulo guardado")
 }
 
@@ -1457,7 +1469,7 @@ test "redimensionar mantem o conteudo e o cursor" {
     v.feedAll(vtBytes("a\r\nb\r\nc\r\nd"))
     v.resizeKeepCursor(2, 6)
     assert(v.rows == 2 && v.cols == 6, "tamanho")
-    assert(v.trimmed(1) == "d", "a linha do cursor continua visivel")
+    assert(v.vtTrimmed(1) == "d", "a linha do cursor continua visivel")
     assert(v.cy == 1, "cursor na ultima linha")
 }
 
@@ -1470,7 +1482,7 @@ test "texto com emoji nunca e cortado no meio do par" {
     assert(v.screen().get(0).ch.get(1) == "😀" && v.screen().get(0).ch.get(3) == "y", "putText com emoji")
     v.feedAll(vtBytes("\r\n"))
     v.putText("ok  ")
-    assert(v.trimmed(1) == "ok", "trimmed")
+    assert(v.vtTrimmed(1) == "ok", "trimmed")
 }
 
 test "emoji acima de U+FFFF ocupa duas colunas; acento combinante junta-se" {
@@ -1506,4 +1518,9 @@ test "caractere largo ocupa duas colunas (o ㉿ do prompt do Kali)" {
     var w = vtNew(3, 4)
     w.feedAll(listOf(97, 98, 99, 227, 137, 191))
     assert(w.screen().get(0).ch.get(3) == " " && w.screen().get(1).ch.get(1) == "", "quebra antes do largo")
+}
+
+test "texto so de espacos vira vazio" {
+    assert(vtTrimmed("") == "" && vtTrimmed("   ") == "", "vazio e espacos")
+    assert(vtTrimmed(" a b ") == "a b", "com texto")
 }

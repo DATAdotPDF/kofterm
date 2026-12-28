@@ -12,7 +12,7 @@ class Anonymizer {
     List<String> vocab = listOf<String>()
 
     addVocab(String w) {
-        var t = trimmed(w)
+        var t = anonTrimmed(w)
         if (t.length() > 0 && !t.startsWith(";") && !known(t)) {
             vocab.add(t)
         }
@@ -29,7 +29,7 @@ class Anonymizer {
 
     // Linha anonimizada, ou "" se estiver vazia ou parecer conter um segredo.
     String line(String raw) {
-        if (trimmed(raw).length() == 0 || isSecret(raw)) {
+        if (anonTrimmed(raw).length() == 0 || isSecret(raw)) {
             return ""
         }
         var out = ""
@@ -131,7 +131,7 @@ class Anonymizer {
 
     // Validador do CI: "" se a linha do arquivo .kofdata esta ok, senao o motivo.
     String check(String fileLine) {
-        var l = trimmed(fileLine)
+        var l = anonTrimmed(fileLine)
         if (l.length() == 0 || l.startsWith("#")) {
             return ""
         }
@@ -473,6 +473,18 @@ Anonymizer sampleAnon() {
     return a
 }
 
+// Copia de `trimmed` (model.kf): este modulo e testado sozinho.
+String anonTrimmed(String s) {
+    var i = 0
+    while (i < s.length()) {
+        if (s.charAt(i) as Int > 32) {
+            return s.trim()
+        }
+        i = i + 1
+    }
+    return ""
+}
+
 test "o exemplo do plano" {
     var a = sampleAnon()
     assert(a.line("scp notas.txt pedro@10.0.0.5:/home/pedro") == "scp <FILE> <USER>@<IP>:<PATH>", "scp")
@@ -560,4 +572,9 @@ test "segredos ficam fora do historico local" {
     assert(!privateLine("ssh aluno@192.168.56.101"), "ssh sem senha fica")
     assert(!privateLine("git clone https://github.com/DATAdotPDF/kofterm"), "URL sem senha fica")
     assert(secretLine("export PATH=$PATH:~/bin", true), "para contribuir, qualquer export sai")
+}
+
+test "texto so de espacos vira vazio" {
+    assert(anonTrimmed("") == "" && anonTrimmed("   ") == "", "vazio e espacos")
+    assert(anonTrimmed(" a b ") == "a b", "com texto")
 }
