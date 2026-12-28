@@ -1,0 +1,70 @@
+# Instala o KofTerm como uma pessoa instalaria (./install.sh, usuário comum) em cada distribuição
+# e roda o autoteste. Não cobre janela, cores e mouse de cada terminal: isso é o roteiro humano
+# (docs/TESTE_HUMANO.md, issue 5).
+name: Distros
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  distro:
+    name: ${{ matrix.image }}
+    runs-on: ubuntu-24.04
+    container: ${{ matrix.image }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - "ubuntu:22.04"
+          - "ubuntu:24.04"
+          - "debian:12"
+          - "debian:13"
+          - "fedora:latest"
+          - "archlinux:latest"
+    steps:
+      - name: Pacotes que o instalador usa (baixar, descompactar, montar)
+        run: |
+          if command -v apt-get; then
+            apt-get update -q && apt-get install -yq curl ca-certificates tar gzip binutils
+          elif command -v dnf; then
+            dnf install -yq curl tar gzip binutils shadow-utils util-linux
+          else
+            pacman -Syu --noconfirm --needed curl tar gzip binutils
+          fi
+          grep PRETTY_NAME /etc/os-release
+          ldd --version | head -1
+
+      - uses: actions/checkout@v4
+
+      - name: Usuário comum (sem root)
+        run: |
+          useradd -m -s /bin/bash pessoa
+          cp -r . /home/pessoa/kofterm
+          chown -R pessoa /home/pessoa/kofterm
+
+      - name: Instalar com ./install.sh
+        run: su - pessoa -c 'cd kofterm && ./install.sh --yes'
+
+      - name: Versão e diagnóstico
+        run: su - pessoa -c '~/.local/bin/kofterm version && ~/.local/bin/kofterm doctor'
+
+      - name: Autoteste
+        run: su - pessoa -c 'timeout 300 ~/.local/bin/kofterm selftest'
+
+      - name: O programa pronto da última release também abre e passa
+        run: |
+          su - pessoa -c '
+            set -e
+            v=0.9.1
+            url=https://github.com/DATAdotPDF/kofterm/releases/download/v$v
+            mkdir pronto && cd pronto
+            curl -fsSLO $url/kofterm-$v-linux-x86_64.tar.gz
+            curl -fsSLO $url/SHA256SUMS
+            sha256sum -c SHA256SUMS --ignore-missing
+            tar -xzf kofterm-$v-linux-x86_64.tar.gz
+            timeout 300 ./kofterm-$v-linux-x86_64/kofterm selftest'
