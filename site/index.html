@@ -135,7 +135,7 @@ footer a { color: var(--muted); }
   .hero .wrap { padding: 32px 0 72px; }
   section { padding: 56px 0; }
   .cards { grid-template-columns: 1fr; }
-  .steps .btn.go { height: auto; min-height: 50px; padding: 8px 16px; font-size: 14px; }
+  .steps .btn.go { height: auto; min-height: 50px; padding: 8px 14px; font-size: 13px; }
   .screen { grid-template-columns: 1fr; font-size: 12.5px; }
   .screen .r { border-left: 0; border-top: 1px solid #1f6f78; }
   .seal { width: 96px; height: 96px; transform: translate(25%, -50%) rotate(-10deg); }
@@ -254,7 +254,7 @@ nada roda sem o seu Enter.</span></div>
       </div>
       <div class="cards">
         <div class="card"><span class="k">F2</span><h3>Explica a linha</h3><p>A coluna à direita explica o comando, cada opção, o <code>sudo</code> e os caminhos que você digita.</p></div>
-        <div class="card"><span class="k">?</span><h3>Peça do seu jeito</h3><p><code>? quanto espaço sobrou</code> vira <code>df -h</code>. São 124 receitas revisadas; ele nunca inventa comando.</p></div>
+        <div class="card"><span class="k">?</span><h3>Peça do seu jeito</h3><p><code>? quanto espaço sobrou</code> vira <code>df -h</code>. São 142 receitas revisadas; ele nunca inventa comando.</p></div>
         <div class="card"><span class="k">TAB</span><h3>Sugere o resto</h3><p>O resto da linha aparece em cinza e aprende com você, só na sua máquina.</p></div>
         <div class="card"><span class="k">!</span><h3>Corrige e orienta</h3><p>"Permissão negada" sugere <code>sudo</code>; <code>gti</code> vira <code>git</code>; programa que falta mostra como instalar.</p></div>
       </div>
@@ -267,17 +267,17 @@ nada roda sem o seu Enter.</span></div>
         <p class="eyebrow">Em poucos minutos</p>
         <h2>Instale já e <span>comece a perguntar.</span></h2>
         <h3 id="instalar-pronto">Jeito mais fácil: baixar pronto</h3>
-        <p>Não precisa saber usar git nem ter conta no GitHub. Serve em Linux x86_64. Uma VM também serve.</p>
+        <p>Não precisa saber usar git nem ter conta no GitHub. Precisa de Linux x86_64, o tipo usado em quase todo PC com processador Intel ou AMD de 64 bits. Uma VM também serve: é uma máquina virtual, um computador simulado dentro do seu.</p>
       </div>
       <div>
         <ol>
           <li><div><b>Abra a página de Releases</b><span>A versão mais nova aparece com o selo <strong>Latest</strong>.</span>
-            <a class="btn go" href="https://github.com/DATAdotPDF/kofterm/releases/latest">Baixar a versão mais nova ↗</a></div></li>
-          <li><div><b>Baixe os dois arquivos</b><span>Em <strong>Assets</strong>, no fim do texto, clique no arquivo que termina em <code>linux-x86_64.tar.gz</code> e depois em <code>SHA256SUMS</code>. Se já houver um <code>SHA256SUMS</code> antigo na pasta de downloads, apague antes.</span></div></li>
-          <li><div><b>Cole o comando no terminal</b><span>Entre na pasta de downloads com <code>cd ~/Downloads</code> e cole o comando abaixo. Ele confere o arquivo, abre o pacote e instala. Cada página de release traz esse comando com o número certo da versão.</span>
+            <a class="btn go" href="https://github.com/DATAdotPDF/kofterm/releases/latest">Abrir a página de download&nbsp;↗</a></div></li>
+          <li><div><b>Baixe os dois arquivos</b><span>Em <strong>Assets</strong>, no fim do texto, clique no arquivo que termina em <code>linux-x86_64.tar.gz</code> e depois em <code>SHA256SUMS</code>, a lista usada para conferir se o download chegou inteiro. Se já houver um <code>SHA256SUMS</code> antigo na pasta de downloads, apague antes.</span></div></li>
+          <li id="instalar-comando"><div><b>Cole o comando no terminal</b><span>Abra o terminal, digite <code>cd ~/Downloads</code> e aperte Enter. Depois, cole o comando abaixo e aperte Enter. Ele confere o arquivo, abre o pacote e instala. Cada página de release traz esse comando com o número certo da versão.</span>
 <!-- A cada release, troque a versão neste comando (CONTRIBUTING.md, seção 7). -->
 <pre class="code"><button class="btn copy" type="button" data-copy aria-describedby="instalar-pronto">copiar</button><span class="p">$ </span>sha256sum -c SHA256SUMS --ignore-missing &amp;&amp; tar -xzf kofterm-0.9.3-linux-x86_64.tar.gz &amp;&amp; ./kofterm-0.9.3-linux-x86_64/kofterm install</pre></div></li>
-          <li><div><b>Abra e peça</b><span>Digite <code>kofterm</code> e tente <code>? qual meu ip</code>.</span></div></li>
+          <li><div><b>Abra e peça</b><span>Digite <code>kofterm</code> e tente <code>? qual meu ip</code>. Se aparecer "comando não encontrado", digite <code>~/.local/bin/kofterm</code>. Depois de sair da sua conta no computador e entrar de novo, deve bastar <code>kofterm</code>.</span></div></li>
         </ol>
       </div>
       <div class="git">
