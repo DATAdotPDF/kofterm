@@ -13,7 +13,7 @@ Open source, 100% offline e escrito em <a href="https://koflang.github.io">KOF</
   <a href="https://github.com/KofLang/Kof4j"><img src="https://img.shields.io/badge/Feito_com-KOF_0.6.6-f59e0b?style=flat-square" alt="Feito com KOF 0.6.6"></a>
   <img src="https://img.shields.io/badge/Plataforma-Linux_x86__64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x86_64">
   <img src="https://img.shields.io/badge/Rede-nenhuma-22c55e?style=flat-square" alt="Sem rede">
-  <a href="https://github.com/DATAdotPDF/kofterm/releases"><img src="https://img.shields.io/badge/Release-v0.9.1-8b5cf6?style=flat-square" alt="Release v0.9.1"></a>
+  <a href="https://github.com/DATAdotPDF/kofterm/releases/latest"><img src="https://img.shields.io/github/v/release/DATAdotPDF/kofterm?style=flat-square&label=Release&color=8b5cf6" alt="Última versão publicada"></a>
   <a href="https://github.com/DATAdotPDF/kofterm/actions/workflows/ci.yml"><img src="https://github.com/DATAdotPDF/kofterm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/DATAdotPDF/kofterm/labels/good%20first%20issue"><img src="https://img.shields.io/github/issues/DATAdotPDF/kofterm/good%20first%20issue?style=flat-square&label=good%20first%20issue&color=7057ff" alt="good first issue"></a>
 </p>
@@ -24,6 +24,12 @@ Open source, 100% offline e escrito em <a href="https://koflang.github.io">KOF</
   <a href="CONTRIBUTING.md">Como contribuir</a> ·
   <a href="docs/COMO_FOI_FEITO.md">Como foi feito</a> ·
   <a href="docs/JOURNAL.md">Diário</a>
+</p>
+
+<h3 align="center"><a href="https://github.com/DATAdotPDF/kofterm/releases/latest">⬇️ Baixar a versão mais nova</a></h3>
+<p align="center">
+  Todas as versões e o que mudou em cada uma ficam em <a href="https://github.com/DATAdotPDF/kofterm/releases"><b>Releases</b></a>.<br>
+  Não precisa saber usar git nem ter conta no GitHub.
 </p>
 
 <p align="center">
@@ -64,19 +70,27 @@ Open source, 100% offline e escrito em <a href="https://koflang.github.io">KOF</
 
 Precisa de Linux x86_64 (uma VM serve). O programa depende só da `libc` do sistema.
 
-**Release pronta, sem instalar o KOF:** baixe `kofterm-0.9.1-linux-x86_64.tar.gz` e `SHA256SUMS` da [página de releases](https://github.com/DATAdotPDF/kofterm/releases).
+### Jeito mais fácil: baixar pronto
+
+1. Abra a página de [**Releases**](https://github.com/DATAdotPDF/kofterm/releases/latest). A versão mais nova aparece com o selo **Latest**.
+2. Em **Assets**, no fim do texto, clique em `kofterm-0.9.1-linux-x86_64.tar.gz` e depois em `SHA256SUMS`. Os dois vão para a sua pasta de downloads.
+3. Abra o terminal, entre nessa pasta com `cd ~/Downloads` e cole o comando abaixo. Ele confere o arquivo, abre o pacote e instala. Cada página de release traz esse comando com o número certo da versão.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.1-linux-x86_64.tar.gz && ./kofterm-0.9.1-linux-x86_64/kofterm install
 ```
 
-**Pelo código:** o instalador compila com o KOF 0.6.6. Se o KOF faltar, ele pergunta antes de baixar e confere o SHA-256.
+### Pelo código, para quem usa git
+
+O instalador compila com o KOF 0.6.6. Se o KOF faltar, ele pergunta antes de baixar e confere o SHA-256.
 
 ```bash
 git clone https://github.com/DATAdotPDF/kofterm.git && cd kofterm && ./install.sh
 ```
 
-Depois, é só abrir:
+### Abrir
+
+Depois de instalar por qualquer um dos dois jeitos:
 
 ```bash
 kofterm
@@ -86,13 +100,13 @@ kofterm
 
 Rode `kofterm update`: ele mostra o comando certo para o seu caso, sem baixar nem executar nada. Em resumo, você instala a versão nova por cima da antiga. Seu histórico e o que o KofTerm aprendeu com você ficam em `~/.local/share/kofterm` e continuam lá.
 
+**Se baixou pronto**, repita os três passos de [Jeito mais fácil](#jeito-mais-fácil-baixar-pronto) com os arquivos da versão nova.
+
 **Se instalou pelo código**, dentro da pasta onde clonou:
 
 ```bash
 cd ~/kofterm && git pull && ./install.sh
 ```
-
-**Se instalou pela release pronta**, baixe o `.tar.gz` novo e o `SHA256SUMS` da [página de releases](https://github.com/DATAdotPDF/kofterm/releases) e rode o mesmo comando de instalação, com o número da versão nova.
 
 Depois, feche e abra de novo as janelas do KofTerm que estavam abertas: cada uma continua na versão antiga até ser reaberta. Para conferir: `kofterm version`. O que mudou em cada versão está no [CHANGELOG](CHANGELOG.md). O KofTerm nunca se atualiza sozinho, porque não acessa a internet.
 

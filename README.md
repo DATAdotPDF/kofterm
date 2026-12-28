@@ -13,7 +13,7 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
   <a href="https://github.com/KofLang/Kof4j"><img src="https://img.shields.io/badge/Built_with-KOF_0.6.6-f59e0b?style=flat-square" alt="Built with KOF 0.6.6"></a>
   <img src="https://img.shields.io/badge/Platform-Linux_x86__64-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux x86_64">
   <img src="https://img.shields.io/badge/Network-none-22c55e?style=flat-square" alt="No network">
-  <a href="https://github.com/DATAdotPDF/kofterm/releases"><img src="https://img.shields.io/badge/Release-v0.9.1-8b5cf6?style=flat-square" alt="Release v0.9.1"></a>
+  <a href="https://github.com/DATAdotPDF/kofterm/releases/latest"><img src="https://img.shields.io/github/v/release/DATAdotPDF/kofterm?style=flat-square&label=Release&color=8b5cf6" alt="Latest published version"></a>
   <a href="https://github.com/DATAdotPDF/kofterm/actions/workflows/ci.yml"><img src="https://github.com/DATAdotPDF/kofterm/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://github.com/DATAdotPDF/kofterm/labels/good%20first%20issue"><img src="https://img.shields.io/github/issues/DATAdotPDF/kofterm/good%20first%20issue?style=flat-square&label=good%20first%20issue&color=7057ff" alt="good first issue"></a>
 </p>
@@ -24,6 +24,12 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
   <a href="CONTRIBUTING.md">How to contribute</a> ·
   <a href="docs/HOW_IT_WAS_BUILT.md">How it was built</a> ·
   <a href="docs/JOURNAL.md">Journal</a>
+</p>
+
+<h3 align="center"><a href="https://github.com/DATAdotPDF/kofterm/releases/latest">⬇️ Download the latest version</a></h3>
+<p align="center">
+  Every version, and what changed in it, is on the <a href="https://github.com/DATAdotPDF/kofterm/releases"><b>Releases</b></a> page.<br>
+  You don't need to know git or have a GitHub account.
 </p>
 
 <p align="center">
@@ -64,19 +70,27 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
 
 You need Linux x86_64 (a VM is fine). The program only depends on the system `libc`.
 
-**Ready-made release, no KOF needed:** download `kofterm-0.9.1-linux-x86_64.tar.gz` and `SHA256SUMS` from the [releases page](https://github.com/DATAdotPDF/kofterm/releases).
+### Easiest way: download it ready to use
+
+1. Open the [**Releases**](https://github.com/DATAdotPDF/kofterm/releases/latest) page. The newest version has the **Latest** label.
+2. Under **Assets**, at the end of the text, click `kofterm-0.9.1-linux-x86_64.tar.gz` and then `SHA256SUMS`. Both go to your downloads folder.
+3. Open a terminal, go to that folder with `cd ~/Downloads` and paste the command below. It checks the file, unpacks it and installs it. Each release page has this command with the right version number.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.1-linux-x86_64.tar.gz && ./kofterm-0.9.1-linux-x86_64/kofterm install
 ```
 
-**From source:** the installer builds with KOF 0.6.6. If KOF is missing, it asks before downloading it and checks its SHA-256.
+### From source, if you use git
+
+The installer builds with KOF 0.6.6. If KOF is missing, it asks before downloading it and checks its SHA-256.
 
 ```bash
 git clone https://github.com/DATAdotPDF/kofterm.git && cd kofterm && ./install.sh
 ```
 
-Then just open it:
+### Open it
+
+After either way of installing:
 
 ```bash
 kofterm
@@ -86,13 +100,13 @@ kofterm
 
 Run `kofterm update`: it shows the right command for your case, without downloading or running anything. In short, you install the new version over the old one. Your history and what KofTerm learned from you live in `~/.local/share/kofterm` and stay there.
 
+**If you downloaded it ready to use**, repeat the three steps of [Easiest way](#easiest-way-download-it-ready-to-use) with the files of the new version.
+
 **If you installed from source**, inside the folder you cloned:
 
 ```bash
 cd ~/kofterm && git pull && ./install.sh
 ```
-
-**If you installed the ready-made release**, download the new `.tar.gz` and `SHA256SUMS` from the [releases page](https://github.com/DATAdotPDF/kofterm/releases) and run the same install command with the new version number.
 
 Then close and reopen any KofTerm windows that were open: each one keeps running the old version until it is reopened. To check: `kofterm version`. What changed in each version is in the [CHANGELOG](CHANGELOG.md). KofTerm never updates itself, because it doesn't use the internet.
 
