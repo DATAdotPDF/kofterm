@@ -104,7 +104,13 @@ class StSession {
         }
         out = out + strndup(buf, n)
         if (out.length() > 8192) {
-            out = out.substring(out.length() - 4096, out.length())
+            // sem cair entre as duas metades de um emoji: o KOF native encerra o programa
+            var from = out.length() - 4096
+            var unit = out.charAt(from) as Int
+            if (unit >= 56320 && unit <= 57343) {
+                from = from + 1
+            }
+            out = out.substring(from, out.length())
         }
         return true
     }
@@ -376,7 +382,7 @@ Int runSelftest() {
     s.send("echo VIVO_$((40+2))\r")
     rep.check(s.expect("VIVO_42", 10000), "responde depois da saída grande", "sem resposta")
     // 6. lixo binário: cinco sorteios e três finais que escondem o texto seguinte (título de
-    // janela e DCS sem fim, letras de desenho). A resposta só é procurada depois do prompt, que
+    // janela e DCS sem fim, letras de desenho) e 9 mil emojis. A resposta só é procurada depois do prompt, que
     // desfaz isso, e de ESC c (reset total). O Enter antes descarta o que o terminal tenha
     // respondido a um pedido no meio do lixo; por isso também há mais de uma tentativa.
     var junk = listOf<String>()
@@ -388,6 +394,7 @@ Int runSelftest() {
     junk.add("printf '\\033]0;sem fim'")
     junk.add("printf '\\033Psem fim'")
     junk.add("printf '\\033(0'")
+    junk.add("printf 'x😀%.0s' $(seq 9000)")
     var survived = ""
     j = 0
     while (j < junk.size && survived.length() == 0) {
