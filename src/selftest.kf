@@ -131,6 +131,10 @@ class StSession {
             // cheia, e as 300 mil linhas passavam dos 60 s. O contains anda uma vez so
             if (out.contains(text)) {
                 var at = out.indexOf(text)
+                if (at < 0) {
+                    out = "" // uma letra cortada ao meio na leitura confunde o indexOf
+                    return true
+                }
                 out = out.substring(at + text.length(), out.length())
                 return true
             }
@@ -149,6 +153,10 @@ class StSession {
             if (out.contains(a) && out.contains(b)) {
                 var ia = out.indexOf(a)
                 var ib = out.indexOf(b)
+                if (ia < 0 || ib < 0) {
+                    out = ""
+                    return true
+                }
                 var cut = ia + a.length()
                 if (ib + b.length() > cut) {
                     cut = ib + b.length()
@@ -567,9 +575,13 @@ Int runSelftest() {
     s.send(many)
     var screens = 0
     var quiet = stNow() + 1500L
-    while (stNow() < quiet) {
+    var limit = stNow() + 30000L
+    while (stNow() < quiet && stNow() < limit) {
         s.out = ""
         s.pump(50)
+        if (s.out.length() > 0) {
+            quiet = stNow() + 1500L // numa maquina lenta as telas demoram: conta ate parar
+        }
         screens = screens + splitOn(s.out, "\u001b[2J").size - 1
     }
     rep.check(screens > 0 && screens <= 20, "F1: 200 teclas juntas em poucas telas", "" + screens + " telas")
@@ -580,6 +592,7 @@ Int runSelftest() {
     s.settle(600)
     s.send("\u001b")
     s.settle(600)
+    s.out = "" // o su ja apareceu antes do Esc
     s.send("\r")
     rep.check(s.expect("KofTerm · su ", 5000), "F1: Esc e Enter voltam ao mesmo comando", "abriu outro comando")
     s.send("\u0003")

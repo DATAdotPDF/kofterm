@@ -96,7 +96,7 @@ class IndexTab {
             } else if (kind == K.F1 || kind == K.CTRL_T || kind == K.CTRL_C) {
                 open = false
                 return false
-            } else {
+            } else if (kind != K.CTRL_L) { // Ctrl+L redesenha, se outro programa sujou a tela
                 return true // tecla sem uso aqui: nada muda
             }
             needDraw = true
@@ -134,7 +134,7 @@ class IndexTab {
             if (found.size > 0) {
                 openDetail(found.get(selected))
             }
-        } else {
+        } else if (kind != K.CTRL_L) {
             return true // tecla sem uso aqui: nada muda
         }
         needDraw = true
