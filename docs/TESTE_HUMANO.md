@@ -1,4 +1,4 @@
-# Roteiro de teste humano — KofTerm 0.9.4
+# Roteiro de teste humano — KofTerm 0.9.5
 
 Roteiro completo para uma **pessoa de verdade, numa janela de terminal de verdade**, conferir
 cada funcionalidade do KofTerm como um aluno usaria. Cada passo diz o que fazer e o que deve
@@ -33,8 +33,8 @@ script -q -I /tmp/kt-in.log -O /tmp/kt-out.log -c kofterm
 
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
-| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.4 instalado" | |
-| 0.2 ★ | `kofterm version` | `KofTerm 0.9.4` | |
+| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.5 instalado" | |
+| 0.2 ★ | `kofterm version` | `KofTerm 0.9.5` | |
 | 0.3 | `kofterm doctor` | `indice: 150 entradas`, pasta de dados `(pasta 0700, arquivos 0600)`, `bash: true` | |
 | 0.4 | `kofterm help` | Lista os subcomandos e as teclas | |
 | 0.5 | `kofterm --qualquer-coisa` | Mostra a ajuda; nada quebra | |
@@ -268,7 +268,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | N.1 ★ | `exit` | A tela de **antes** de abrir o KofTerm volta (como no vim) | |
 | N.2 | Feche a janela com o KofTerm aberto; abra outra e rode `stty -a \| head -3` | Nada estranho; `pgrep -a kofterm` não mostra processos esquecidos | |
 | N.3 | No terminal de fora: `kofterm < /dev/null` | Mensagem "a entrada padrão não é um terminal", sem travar | |
-| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "46 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
+| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "49 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
 | N.5 | Num KofTerm aberto **depois** de instalar a 0.7 (feche e abra de novo): `printf '\033]7770;0;1000;/tmp\007'; read -r x`, digite `teste456` e Enter; depois `grep -cx teste456 ~/.local/share/kofterm/history` | O `read` termina normalmente e o grep mostra `0` (um marcador falso não captura o que você digita). O `-x` conta só linhas iguais a `teste456`, não a própria linha do grep | |
 
 ## P. Instalação (opcional, no fim)
@@ -355,6 +355,18 @@ Use só a senha falsa dos passos, nunca uma senha sua.
 | W.9 | F1, desça na lista, Enter, Esc e Enter de novo | Abre o mesmo comando outra vez | |
 | W.10 ★ | Se você atualizou de uma versão antiga: ↑ algumas vezes e Ctrl+R | Os comandos de antes continuam lá | |
 | W.11 | No terminal de fora: `kofterm uninstall --help` | Mostra como usar e diz "Nada foi removido." | |
+
+## X. Correções da 0.9.5
+
+Leia todos os passos antes de começar: o X.1 e os X.3 a X.5 têm tempo contado.
+
+| # | Fazer | Deve acontecer | Resultado |
+|---|---|---|---|
+| X.1 ★ | Rode `(trap '' TTOU; sleep 20; stty -echo; sleep 30; stty echo) &` e comece a contar. Antes dos 20 s, copie as duas linhas `echo um` e `echo dois` de uma vez e cole no prompt, sem Enter. Aos 25 s, aperte a barra de espaço, depois Ctrl+C, digite `echo oi` e Enter | Ao apertar espaço, o texto colado some da linha. No fim aparece só `oi` (o que você digita pode não aparecer) | |
+| X.2 ★ | Quando a contagem chegar a 1 min, aperte Enter e rode `tail -3 ~/.local/share/kofterm/history` | Depois do comando do X.1 vem `echo oi`, sem `echo um` entre os dois: o texto colado não rodou | |
+| X.3 ★ | Rode `(trap '' TTOU; sleep 10; stty -echo; sleep 40; stty echo) &` e comece a contar. Copie de novo as duas linhas, `echo um` e `echo dois`, e cole só aos 15 s, sem Enter | Nada roda. As linhas podem ainda não aparecer | |
+| X.4 ★ | Logo depois, aperte Enter duas vezes seguidas, bem rápido | As duas linhas aparecem no prompt, separadas por `↵`, e nada roda. Se o segundo Enter chegar depois delas, aparece também o aviso "As linhas coladas voltaram. Nada rodou." | |
+| X.5 | Espere 2 s e aperte Enter mais uma vez | Agora elas rodam: `um` e `dois` | |
 
 ## Q. Impressões gerais (texto livre)
 

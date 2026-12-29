@@ -2,14 +2,26 @@
 
 All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
-## [Unreleased]
+## [0.9.5] - 29/12/2026
+
+Please update from 0.9.4: pasted text could still run without your Enter, or after Ctrl+C, when a program in the background changed the keyboard settings.
 
 ### Security
-- Several lines pasted just after a program in the background turned off what you type on screen ran at once, without Enter. They now wait at the prompt. This covers text pasted before you press any other key
-- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and quickly typing another command could run that text. Ctrl+C now throws it away. Without Ctrl+C, the pasted lines come back at the prompt, and an Enter typed before you could see them only shows a notice
+- When a program in the background had just turned off what you type on screen, the first of several pasted lines ran at once, without Enter. The lines now wait, and come back at the prompt when you press a key such as Enter
+- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and then typing another command could run that text. Ctrl+C now throws it away
+- When pasted lines come back at the prompt, an Enter pressed before you could see them no longer runs them. For one second, Enter only shows a notice
+
+### Fixed
+- `kofterm selftest` no longer leaves a folder in `/tmp`
 
 ### Changed
 - `kofterm selftest` has 49 checks
+
+### Known issues
+- If a program in the background turns off what you type on screen and you press another key before you paste several lines, they can still run without Enter. This is rare
+- Updating removes saved lines that look like passwords, but not a password saved alone on its line: KofTerm cannot tell it from a command. If you typed passwords in 0.9.3 or earlier, look in `~/.local/share/kofterm/history` and `~/.local/share/kofterm/events`
+- Bash keeps its own history in `~/.bash_history`, and KofTerm does not filter it
+- Memory still grows a little with each new command KofTerm learns. In the two-hour stress test done for 0.9.4, with about 20,000 commands, it went from 22 MB to 97 MB, and the answers got slower. Closing and opening KofTerm frees most of it
 
 ## [0.9.4] - 29/12/2026
 
