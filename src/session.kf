@@ -1604,7 +1604,8 @@ class Session {
     Boolean gavePaste = false
 
     List<Int> asPasted(List<Int> late) {
-        if (!gavePaste) {
+        // com linhas coladas de volta no editor, um Enter dado antes, para outro comando, as rodaria
+        if (!gavePaste && !ed.line.contains("\n")) {
             return late
         }
         var out = listOf(27, 91, 50, 48, 48, 126)

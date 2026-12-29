@@ -483,7 +483,8 @@ String shellRc(String dir, Boolean login, String token) {
         "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n\n__kofterm_prompt\" ;; esac\n" +
         "  fi\n" +
         "}\n" +
-        "__kofterm_prompt() { [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; }\n" +
+        // com `set -x`, o bash mostraria estas comparacoes com os avisos dentro, e eles seriam atendidos
+        "__kofterm_prompt() { [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; } 2>/dev/null; }\n" +
         "__kofterm_hook\n" +
         extra
 }

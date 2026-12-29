@@ -536,6 +536,18 @@ Int runSelftest() {
     s.send("echo SET_$((40+17))\r")
     rep.check(s.expect("SET_57", 5000), "comando depois de set", "sobrou um byte no terminal")
     s.settle(600)
+    // o mesmo com `set -x`: o que se digita antes do prompt volta inteiro
+    s.send("set -x\r")
+    s.settle(600)
+    s.send("sleep 0.6\r")
+    s.settle(200)
+    s.send("echo ab")
+    s.settle(1200)
+    s.send("c$((1+1))\r")
+    rep.check(s.expect("abc2", 5000), "digitar antes do prompt com set -x", "o começo da linha se perdeu")
+    s.settle(300)
+    s.send("set +x\r")
+    s.settle(600)
     // 4f. outro programa toma o teclado com texto colado, sem Enter: nada dele roda
     var taker = "(trap '' TTOU; sleep 1; stty -echo) &\r"
     s.send(taker)
@@ -552,6 +564,24 @@ Int runSelftest() {
     s.settle(800)
     s.send("echo VIVO_$((40+20))\r")
     rep.check(!ran && s.expect("VIVO_60", 5000) && !s.out.contains("COLE_59"), "texto colado quando um programa toma o teclado", "rodou sem Enter, ou a janela parou")
+    s.settle(600)
+    // as linhas coladas voltam no prompt, e um Enter dado antes, para outro comando, não as roda
+    s.send("(trap '' TTOU; sleep 1; stty -echo; sleep 1; stty echo) &\r")
+    s.settle(300)
+    s.send("\u001b[200~echo COLE_$((40+21))\necho COLE_$((40+22))\u001b[201~")
+    s.settle(1200)
+    s.send(" ")
+    s.settle(1400)
+    s.out = ""
+    s.send("sleep 1\r")
+    s.settle(200)
+    s.send("echo TRES_$((40+23))\r")
+    s.settle(2000)
+    ran = s.out.contains("COLE_61") || s.out.contains("COLE_62")
+    s.send("\u0003")
+    s.settle(600)
+    s.send("echo VIVO_$((40+24))\r")
+    rep.check(!ran && s.expect("VIVO_64", 5000), "Enter de outro comando não roda o texto colado", "rodou, ou a janela parou")
     s.settle(600)
     // 4g. o mesmo com o F1 aberto: a aba fecha e a saída aparece
     s.send(taker)
