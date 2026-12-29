@@ -31,9 +31,13 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Memory grows much less in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
 - Listing files while you type no longer leaves a copy of each name in memory
 - `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked
+- The F1 index no longer falls behind when many keys arrive at once. It drew the whole screen for each key, and the stress test waited more than 8 seconds for an answer
+- In the F1 list, moving down, opening a command, going back with Esc and pressing Enter again no longer causes an error
+- Going back from the F1 details with Esc and pressing Enter opens the same command again (`su` used to become `sudo`)
+- Page Down in the F1 details no longer causes an error in a window with only two lines
 
 ### Changed
-- `kofterm selftest` has 34 checks
+- `kofterm selftest` has 38 checks
 - `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), or if a simple command gets slow by the end
 
 ## [0.9.3] - 28/12/2026

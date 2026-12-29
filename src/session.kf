@@ -427,7 +427,9 @@ class Session {
             vt.titleChanged = false
             print(esc() + "]0;" + vt.title + "\u0007")
         }
-        if (!tab.open) {
+        if (tab.open) {
+            tab.flush() // teclas guardadas que voltaram junto com o prompt
+        } else {
             render()
         }
     }
@@ -1878,7 +1880,9 @@ class Session {
     }
 
     flushRender() {
-        if (needRender && editing && !tab.open) {
+        if (tab.open) {
+            tab.flush()
+        } else if (needRender && editing) {
             render()
         }
         needRender = false

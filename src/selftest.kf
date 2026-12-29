@@ -75,7 +75,6 @@ class StSession {
     Boolean reaped = false // o processo ja terminou e o pid nao e mais nosso
     StPty p = StPty(-1, -1)
     String out = ""
-    Int cuts = 0 // quantas vezes o começo de `out` foi descartado
     Long buf = 0L
     Long fds = 0L
     Long tmo = 0L
@@ -136,7 +135,6 @@ class StSession {
                 from = from + 1
             }
             out = out.substring(from, out.length())
-            cuts = cuts + 1
         }
         return true
     }
@@ -144,21 +142,20 @@ class StSession {
     // Espera `text` aparecer na saída; consome a saída até ali.
     Boolean expect(String text, Int ms) {
         var end = stNow() + (ms as Long)
-        var from = 0 // até aqui já foi procurado
         while (stNow() < end) {
-            var at = out.indexOf(text, from)
-            if (at >= 0) {
+            // o indexOf do KOF native recomeca do inicio a cada letra: 40 ms por leitura com a saida
+            // cheia, e as 300 mil linhas passavam dos 60 s. O contains anda uma vez so
+            if (out.contains(text)) {
+                var at = out.indexOf(text)
+                if (at < 0) {
+                    out = "" // uma letra cortada ao meio na leitura confunde o indexOf
+                    return true
+                }
                 out = out.substring(at + text.length(), out.length())
                 return true
             }
-            from = out.length() - text.length()
-            var before = cuts
-            var alive = pump(100)
-            if (from < 0 || cuts != before) {
-                from = 0 // o começo do texto foi descartado
-            }
-            if (!alive) {
-                return out.indexOf(text) >= 0
+            if (!pump(100)) {
+                return out.contains(text)
             }
         }
         return false
@@ -169,9 +166,13 @@ class StSession {
     Boolean expectBoth(String a, String b, Int ms) {
         var end = stNow() + (ms as Long)
         while (true) {
-            var ia = out.indexOf(a)
-            var ib = out.indexOf(b)
-            if (ia >= 0 && ib >= 0) {
+            if (out.contains(a) && out.contains(b)) {
+                var ia = out.indexOf(a)
+                var ib = out.indexOf(b)
+                if (ia < 0 || ib < 0) {
+                    out = ""
+                    return true
+                }
                 var cut = ia + a.length()
                 if (ib + b.length() > cut) {
                     cut = ib + b.length()
@@ -619,6 +620,61 @@ Int runSelftest() {
     s.settle(500)
     s.send("cd / && rmdir \"$HOME/e😀\" && echo VIVO_$((40+6))\r")
     rep.check(s.expect("VIVO_46", 10000), "emoji na linha, na pasta e na saída", "o KofTerm caiu (substring no meio de um emoji)")
+    s.settle(600)
+    // F1: muitas teclas juntas viram poucas telas (uma tela por tecla atrasava a janela em segundos)
+    s.send("\u001bOP")
+    s.settle(600)
+    var many = ""
+    while (many.length() < 600) {
+        many = many + "\u001b[B\u001b[A"
+    }
+    s.send(many)
+    var screens = 0
+    var quiet = stNow() + 1500L
+    var limit = stNow() + 30000L
+    while (stNow() < quiet && stNow() < limit) {
+        s.out = ""
+        s.pump(50)
+        if (s.out.length() > 0) {
+            quiet = stNow() + 1500L // numa maquina lenta as telas demoram: conta ate parar
+        }
+        screens = screens + splitOn(s.out, "\u001b[2J").size - 1
+    }
+    rep.check(screens > 0 && screens <= 20, "F1: 200 teclas juntas em poucas telas", "" + screens + " telas")
+    s.send("\u0003")
+    s.settle(400)
+    // F1: voltar para a lista e apertar Enter abre o mesmo comando (abria o sudo)
+    s.send("su\u001bOP")
+    s.settle(600)
+    s.send("\u001b")
+    s.settle(600)
+    s.out = "" // o su ja apareceu antes do Esc
+    s.send("\r")
+    rep.check(s.expect("KofTerm · su ", 5000), "F1: Esc e Enter voltam ao mesmo comando", "abriu outro comando")
+    s.send("\u0003")
+    s.settle(400)
+    s.send("\u0003")
+    s.settle(400)
+    // F1: o mesmo depois de descer na lista inteira (lia um item que não existe)
+    s.send("\u001bOP")
+    s.settle(400)
+    s.send("\u001b[B\u001b[B\u001b[B")
+    s.settle(400)
+    s.out = ""
+    s.send("\r")
+    s.expect("KofTerm · ", 5000)
+    s.settle(400)
+    var title = before(s.out, "  ") // o nome vai ate o preenchimento da barra
+    s.send("\u001b")
+    s.settle(600)
+    s.out = ""
+    s.send("\r")
+    // o acesso fora da lista nem sempre derruba o programa: confere o titulo tambem
+    rep.check(title.length() > 0 && s.expect("KofTerm · " + title + "  ", 5000), "F1: descer, abrir, voltar e abrir de novo", "não abriu " + title)
+    s.send("\u0003")
+    s.settle(400)
+    s.send("echo VIVO_$((40+7))\r")
+    rep.check(s.expect("VIVO_47", 10000), "F1: a janela continua viva", "o KofTerm caiu")
     s.settle(600)
     // 13. linha com senha não vai para o histórico; linha comum vai
     s.send("echo comum_$((1+0)) --password=falsa_456\r")
