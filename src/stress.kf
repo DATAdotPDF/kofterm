@@ -18,11 +18,12 @@ class Stress {
     // limpezas de main.kf o crescimento desacelera, e uma média por rodada passaria numa execução
     // longa. Medido em 28/12/2026 em 5 minutos: 4 MB com as limpezas e 12 MB sem elas.
     static Int STEADY_ROUNDS = 16
-    static Int STEADY_KB = 7000
+    // Em 5 minutos: 2 MB com as limpezas e 8 a 10 MB sem elas; com 7000, a falta delas passava em 3 de 6
+    static Int STEADY_KB = 5000
     // O que cada rodada guarda de verdade: histórico e aprendizado, uns 34 comandos diferentes. Sobe em
     // degraus de até 12 MB. Medido em 29/12/2026 em 4 janelas de 2 horas (588 a 619 rodadas): 36 a 39 MB
     // na segunda metade. No pior ponto, a rodada 470, logo depois de um degrau, 120 reprovaria três
-    // janelas, 130 deixa 2 MB de folga e 140 deixa 4,4 MB.
+    // janelas e 140 deixa 4,4 MB de folga (com STEADY_KB em 7000; com 5000, uns 2,4 MB).
     static Int STEADY_ROUND_KB = 140
     // Um `echo` não pode ficar mais lento com o uso. Mediana dos comandos em sequência da última
     // rodada, para uma pausa da máquina não reprovar. Em 29/12/2026, com 5.600 comandos aprendidos,
