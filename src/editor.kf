@@ -67,8 +67,20 @@ class LineEditor {
         }
     }
 
+    // O acento combinante (e o que junta emoji) faz parte da letra anterior: o cursor nao para nele.
+    Boolean markAt(Int i) {
+        if (i >= line.length()) {
+            return false
+        }
+        var c = line.charAt(i) as Int
+        return c >= 768 && c <= 879 || c == 8205 || c == 65039
+    }
+
     left() {
         if (cursor > 0) {
+            cursor = cursor - sizeBefore(cursor)
+        }
+        while (cursor > 0 && markAt(cursor)) {
             cursor = cursor - sizeBefore(cursor)
         }
     }
@@ -76,6 +88,9 @@ class LineEditor {
     right() {
         if (cursor < line.length()) {
             cursor = cursor + sizeAt(cursor)
+        }
+        while (markAt(cursor)) {
+            cursor = cursor + 1
         }
     }
 
@@ -197,4 +212,15 @@ test "emoji acima de U+FFFF anda e apaga inteiro" {
     e.killWordBack()
     e.killWordBack()
     assert(e.line == "ls ", "ctrl-w passa por emoji")
+}
+
+test "o cursor pula a letra junto com o acento combinante" {
+    var e = LineEditor()
+    e.insert("ae" + (769 as Char) + "b")
+    e.left()
+    assert(e.cursor == 3, "antes do b")
+    e.left()
+    assert(e.cursor == 1, "antes do e, nao entre o e e o acento")
+    e.right()
+    assert(e.cursor == 3, "depois do acento")
 }

@@ -54,6 +54,48 @@ appendLine(String path, String line) {
     chmod(path, Sys.MODE_600)
 }
 
+// Troca por ? os bytes que nao formam UTF-8: com eles, o KOF monta letras quebradas e o programa
+// fechava ao recortar a linha (um historico corrompido impedia de abrir).
+cleanUtf8(Long buf, Long n) {
+    var i = 0L
+    while (i < n) {
+        var b = buffer.peek8(buf + i)
+        var more = 0
+        var low = 128
+        var high = 191
+        if (b >= 194 && b <= 223) {
+            more = 1
+        } else if (b >= 224 && b <= 239) {
+            more = 2
+            if (b == 224) { low = 160 }
+            if (b == 237) { high = 159 }
+        } else if (b >= 240 && b <= 244) {
+            more = 3
+            if (b == 240) { low = 144 }
+            if (b == 244) { high = 143 }
+        }
+        var ok = b < 128 || more > 0
+        var k = 1L
+        while (ok && more > 0) {
+            ok = i + k < n
+            if (ok) {
+                var c = buffer.peek8(buf + i + k)
+                ok = c >= low && c <= high
+            }
+            low = 128
+            high = 191
+            k = k + 1L
+            more = more - 1
+        }
+        if (ok) {
+            i = i + k
+        } else {
+            buffer.poke8(buf + i, 63)
+            i = i + 1L
+        }
+    }
+}
+
 // Le o arquivo inteiro e devolve as linhas (sem o \n). Arquivo ausente -> lista vazia.
 List<String> loadLines(String path) {
     var lines = listOf<String>()
@@ -74,6 +116,7 @@ List<String> loadLines(String path) {
                 got = got + n
             }
         }
+        cleanUtf8(buf, got)
         var start = 0L
         var i = 0L
         while (i < got) {

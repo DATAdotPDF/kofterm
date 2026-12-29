@@ -19,6 +19,8 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - `kofterm update` quotes the folder when it has spaces
 - Text typed right after Ctrl+L is no longer lost
 - TAB no longer types a notice into the command line
+- A corrupted history file no longer stops KofTerm from opening
+- The cursor no longer stops between a letter and its combining accent
 - An arrow key that arrives in two pieces, as over a slow SSH link, no longer types `[D`
 - Memory no longer keeps growing in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
 - Listing files while you type no longer leaves a copy of each name in memory
