@@ -465,6 +465,10 @@ class Session {
         searching = false
         picking = false
         ed.set(draftAfterClear)
+        linesBack = 0L
+        if (draftAfterClear.contains("\n")) {
+            linesBack = stNow()
+        }
         draftAfterClear = ""
         startRow = vt.cy
         startCol = vt.cx
@@ -1297,8 +1301,20 @@ class Session {
 
     // Enter: a linha vai para o bash. O eco do terminal do bash a escreve no emulador,
     // na mesma posicao em que ela estava desenhada.
+    // Quando linhas coladas voltaram ao editor (0: nenhuma). Um Enter dado antes de elas estarem a
+    // vista era de outro comando: por um segundo, ele so avisa.
+    Long linesBack = 0L
+
     submit() {
         var line = ed.line
+        if (linesBack > 0L && line.contains("\n") && stNow() - linesBack < 1000L) {
+            ed.end()
+            notice = tr("As linhas coladas voltaram. Nada rodou. Confira e aperte Enter de novo.",
+                "The pasted lines are back. Nothing ran. Check them and press Enter again.")
+            render()
+            return
+        }
+        linesBack = 0L
         if (cutLine && trimmed(line).length() > 0) {
             cutLine = false
             ed.end()
@@ -1609,6 +1625,9 @@ class Session {
             return late
         }
         var out = listOf(27, 91, 50, 48, 48, 126)
+        if (ed.line.contains("\n")) {
+            out.add(10) // em linha propria: grudada na ultima, mudaria o comando dela
+        }
         for (var b in late) {
             out.add(b)
         }
@@ -2040,6 +2059,7 @@ class Session {
         }
         noteHidden(code, ttyIsRaw(master), ttyEchoes(master))
         if (k.kind == K.CTRL_C) {
+            draftAfterClear = ""
             dropQueue()
         }
         if (k.kind == K.ENTER) {

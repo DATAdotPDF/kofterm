@@ -543,9 +543,10 @@ Int runSelftest() {
     s.settle(200)
     s.send("echo ab")
     s.settle(1200)
-    s.send("c$((1+1))\r")
-    rep.check(s.expect("abc2", 5000), "digitar antes do prompt com set -x", "o começo da linha se perdeu")
-    s.settle(300)
+    s.send("c$((1+1)) > \"$HOME/xt\"\r")
+    s.settle(800)
+    var traced = loadLines(home + "/xt") // na tela, o rastro mostraria o texto mesmo com o comando estragado
+    rep.check(traced.size == 1 && traced.get(0) == "abc2", "digitar antes do prompt com set -x", "o comando se perdeu ou mudou")
     s.send("set +x\r")
     s.settle(600)
     // o KofTerm para por mais de 2 s (uma VM em pausa) bem quando o gancho espera a resposta dele
@@ -628,6 +629,33 @@ Int runSelftest() {
     s.send("exit\r")
     s.waitExit(10000)
     s.finish()
+
+    // 4h. as linhas coladas voltam depois de um PROMPT_COMMAND lento, e o Enter de um comando digitado
+    // durante ele não as roda
+    saveFile(rcFile, "PROMPT_COMMAND='sleep 0.5'\n")
+    s = stStart(exe, home)
+    s.settle(1200)
+    s.send(taker)
+    s.settle(900)
+    s.send("\u001b[200~echo COLE_$((40+28))\necho fim\u001b[201~")
+    s.settle(1500)
+    s.out = ""
+    s.send(" ")
+    s.settle(200)
+    s.send("\r")
+    s.settle(150)
+    s.send("echo OUTRO\r")
+    s.settle(2500)
+    var early2 = s.out.contains("COLE_68")
+    var shown = s.out.contains("COLE_$((40+28))")
+    s.send("\u0003")
+    s.settle(1200)
+    s.send("echo VIVO_$((40+29))\r")
+    rep.check(!early2 && shown && s.expect("VIVO_69", 5000), "Enter antes de as linhas coladas voltarem", "rodou, não voltaram, ou a janela parou")
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+    unlink(rcFile)
 
     // 5 a 12 numa sessão só
     s = stStart(exe, home)

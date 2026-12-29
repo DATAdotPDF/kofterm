@@ -5,10 +5,10 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 ## [Unreleased]
 
 ### Security
-- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and quickly typing another command could run that text. Ctrl+C now throws it away
+- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and quickly typing another command could run that text. Ctrl+C now throws it away. Without Ctrl+C, the pasted lines come back at the prompt, and an Enter typed before you could see them only shows a notice
 
 ### Changed
-- `kofterm selftest` has 47 checks
+- `kofterm selftest` has 48 checks
 
 ## [0.9.4] - 29/12/2026
 
