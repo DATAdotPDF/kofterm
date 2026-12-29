@@ -127,13 +127,15 @@ class StSession {
     Boolean expect(String text, Int ms) {
         var end = stNow() + (ms as Long)
         while (stNow() < end) {
-            var at = out.indexOf(text)
-            if (at >= 0) {
+            // o indexOf do KOF native recomeca do inicio a cada letra: 40 ms por leitura com a saida
+            // cheia, e as 300 mil linhas passavam dos 60 s. O contains anda uma vez so
+            if (out.contains(text)) {
+                var at = out.indexOf(text)
                 out = out.substring(at + text.length(), out.length())
                 return true
             }
             if (!pump(100)) {
-                return out.indexOf(text) >= 0
+                return out.contains(text)
             }
         }
         return false
@@ -144,9 +146,9 @@ class StSession {
     Boolean expectBoth(String a, String b, Int ms) {
         var end = stNow() + (ms as Long)
         while (true) {
-            var ia = out.indexOf(a)
-            var ib = out.indexOf(b)
-            if (ia >= 0 && ib >= 0) {
+            if (out.contains(a) && out.contains(b)) {
+                var ia = out.indexOf(a)
+                var ib = out.indexOf(b)
                 var cut = ia + a.length()
                 if (ib + b.length() > cut) {
                     cut = ib + b.length()
