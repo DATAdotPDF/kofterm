@@ -29,6 +29,33 @@ Boolean ttyIsRaw(Int fd) {
     return raw
 }
 
+// O programa mostra o que e digitado? Senhas sao lidas sem eco.
+Boolean ttyEchoes(Int fd) {
+    var t = malloc(Sys.TERMIOS_SIZE)
+    var on = tcgetattr(fd, t) == 0 && buffer.peek8(t + 12L) / 8 % 2 == 1 // c_lflag com ECHO
+    free(t)
+    return on
+}
+
+// Tira do terminal do bash a linha digitada pela metade (sem Enter) enquanto um comando rodava.
+// false: ha linhas inteiras esperando o bash, e ai nada e tirado.
+Boolean ttyDropPartial(Int master) {
+    var peer = ioctl(master, Sys.TIOCGPTPEER, 258L) // O_RDWR | O_NOCTTY: o lado do bash
+    if (peer < 0) {
+        return false
+    }
+    var n = malloc(8L)
+    buffer.poke64(n, 0L)
+    // no modo de linha, FIONREAD so conta linhas inteiras
+    var empty = ioctl(peer, Sys.FIONREAD, n) == 0 && buffer.peek8(n) == 0 && buffer.peek8(n + 1L) == 0
+    free(n)
+    if (empty) {
+        ioctl(peer, Sys.TCFLSH, 0L) // TCIFLUSH
+    }
+    close(peer)
+    return empty
+}
+
 ttyRestore(Int fd, Long saved) {
     tcsetattr(fd, Sys.TCSANOW, saved)
 }
@@ -51,14 +78,15 @@ Int winCols(Long ws) {
     return buffer.peek8(ws + 2L) + buffer.peek8(ws + 3L) * 256
 }
 
-// write pode ser parcial: repete ate tudo sair.
-writeAll(Int fd, Long buf, Long n) {
+// write pode ser parcial: repete ate tudo sair. false: nem tudo saiu (disco cheio, por exemplo).
+Boolean writeAll(Int fd, Long buf, Long n) {
     var done = 0L
     while (done < n) {
         var w = write(fd, buf + done, n - done)
         if (w <= 0L) {
-            return
+            return false
         }
         done = done + w
     }
+    return true
 }

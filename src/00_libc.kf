@@ -39,6 +39,7 @@ extern "libc.so.6" readdir(Long dir): Long // struct dirent*: d_type em +18, d_n
 extern "libc.so.6" closedir(Long dir): Int
 extern "libc.so.6" symlink(String target, String linkpath): Int
 extern "libc.so.6" unlink(String path): Int
+extern "libc.so.6" rename(String from, String to): Int
 extern "libc.so.6" rmdir(String path): Int
 extern "libc.so.6" isatty(Int fd): Int
 // copia uma String do KOF (o C recebe o texto direto, sem copia no lado do KOF) para um
@@ -77,6 +78,9 @@ class Sys {
     static Int TCSANOW = 0
     static Long TIOCGWINSZ = 21523L // 0x5413
     static Long TIOCSWINSZ = 21524L // 0x5414
+    static Long TIOCGPTPEER = 21569L // 0x5441: abre o lado do bash a partir do nosso
+    static Long TCFLSH = 21515L // 0x540B
+    static Long FIONREAD = 21531L // 0x541B
     static Int POLLIN = 1
     static Int SIG_BLOCK = 0
     static Int SIG_SETMASK = 2

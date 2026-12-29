@@ -4,7 +4,22 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+### Security
+- TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
+- Pasted text no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter, and a pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
+
 ### Fixed
+- What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command
+- A corrupted or crafted file shown on screen could close KofTerm (17 bytes were enough) or freeze it, with a huge number in a screen sequence, oversized colors or thousands of accents on one letter
+- Suggestions, history and the side column stopped working when `~/.bashrc` used `set -u`, or left `PROMPT_COMMAND` ending in a space, `&`, a line break or a comment, or when the home folder had an apostrophe
+- `kofterm install` with a full disk replaced the working program with a broken one and reported success. The old one now stays, and every failed step is reported
+- `kofterm uninstall --help` uninstalled KofTerm. Anything other than `--purge` now shows how to use it
+- `kofterm check` approved files it could not read
+- `kofterm lang` and `kofterm contribute` report when they could not save
+- `kofterm update` quotes the folder when it has spaces
+- Text typed right after Ctrl+L is no longer lost
+- TAB no longer types a notice into the command line
+- An arrow key that arrives in two pieces, as over a slow SSH link, no longer types `[D`
 - Memory no longer keeps growing in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
 - Listing files while you type no longer leaves a copy of each name in memory
 - `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked

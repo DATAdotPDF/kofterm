@@ -26,6 +26,7 @@ class Session {
     List<RecipeMatch> recipeHits = listOf<RecipeMatch>()
     Boolean editing = false
     String ghost = ""
+    Boolean ghostIsNotice = false // o cinza e um aviso, nao uma sugestao: TAB e → nao o digitam
     String draftAfterClear = ""
     Int lastStatus = 0
     String cwd = ""
@@ -282,7 +283,13 @@ class Session {
         }
     }
 
+    // stpcpy nao confere espaco. Cada posicao da String vira no maximo 3 bytes; sem lugar, o que ja
+    // foi montado sai para a tela (uma cor diferente em cada celula passa da conta de resizeBuffers).
     emit(String s) {
+        if (wp - rbuf + ((s.length() * 3 + 1) as Long) > rcap) {
+            writeAll(Sys.STDOUT, rbuf, wp - rbuf)
+            wp = rbuf
+        }
         wp = stpcpy(wp, s)
     }
 
@@ -411,7 +418,11 @@ class Session {
         var host = vt.takeToHost()
         if (host.length() > 0) {
             print(host)
+            if (host.contains("?2004")) {
+                pasteOn = false // um programa mexeu: na linha de comando, liga de novo
+            }
         }
+        syncPaste()
         if (vt.titleChanged) {
             vt.titleChanged = false
             print(esc() + "]0;" + vt.title + "\u0007")
@@ -430,6 +441,9 @@ class Session {
         installedName = ""
         brain.promptReturned(status)
         feats = brain.features(dir)
+        if (editing && draftAfterClear.length() == 0) {
+            draftAfterClear = ed.line // o bash rodou uma linha que ja esperava: a digitada continua
+        }
         editing = true
         searching = false
         picking = false
@@ -466,6 +480,7 @@ class Session {
         var curCol = vt.cx
         if (editing) {
             ghost = ""
+            ghostIsNotice = false
             recipeHits = listOf<RecipeMatch>()
             if (searching) {
                 searchHits = hist.search(ed.line, 200)
@@ -480,7 +495,7 @@ class Session {
                 }
             } else if (picking) {
                 var chosen = pickList.get(pickSel)
-                ghost = chosen.substring(pickBase.length(), chosen.length())
+                ghost = shellSafe(chosen.substring(pickBase.length(), chosen.length()))
             } else if (recipeMode()) {
                 // "? instalar o htop": o cinza mostra o comando da receita mais parecida
                 for (var m in recipes.search(recipeQuery(), 4)) {
@@ -495,18 +510,19 @@ class Session {
                 } else {
                     ghost = tr("  diga o que quer fazer, ex.: instalar o htop", "  say what you want to do, e.g. install htop")
                 }
-            } else if (ed.atEnd()) {
+            } else if (ed.atEnd() && !ed.line.contains("\n")) {
                 ghost = brain.suggest(ed.line, cwd, feats)
             }
             if (notice.length() > 0 && !panelVisible()) {
+                ghostIsNotice = true
                 ghost = "  " + notice // sem a coluna, o aviso do F3 aparece na linha
             }
             var lineAttr = ""
-            if (lineRisk(ed.line, recipes.asRoot, cwd).level == RiskLevel.DANGER) {
+            if (lineRisk(flatLine(), recipes.asRoot, cwd).level == RiskLevel.DANGER) {
                 lineAttr = "1;31" // perigoso: em vermelho
             }
             // a linha em celulas (emoji e CJK ocupam duas), como o emulador as poria
-            var lineCells = vt.cellsOf(ed.line, startCol, w)
+            var lineCells = vt.cellsOf(shownLine(), startCol, w)
             var ghostCells = vt.cellsOf(ghost, startCol + lineCells.size, w)
             var total = startCol + lineCells.size + ghostCells.size
             var tall = 1 // quantas linhas de tela a linha digitada ocupa
@@ -517,7 +533,7 @@ class Session {
             var below = pickBelow(w)
             var belowAt = tall
             tall = tall + below.size
-            var pos = startCol + vt.cellsOf(ed.line.substring(0, ed.cursor), startCol, w).size
+            var pos = startCol + vt.cellsOf(shownLine().substring(0, ed.cursor), startCol, w).size
             var k = startRow + tall - rows
             if (k > startRow) {
                 k = startRow // o prompt nunca sobe alem da primeira linha da tela
@@ -674,11 +690,7 @@ class Session {
 
     // O ultimo pedaco da linha (depois do ultimo espaco): o caminho que o TAB completa.
     String lastToken() {
-        var i = ed.line.length()
-        while (i > 0 && ed.line.charAt(i - 1) as Int != 32) {
-            i = i - 1
-        }
-        return ed.line.substring(i, ed.line.length())
+        return pathToken(ed.line)
     }
 
     // TAB sem sugestao: se o nome pode ser mais de um arquivo, abre a lista para escolher.
@@ -692,7 +704,7 @@ class Session {
             return false
         }
         pickList = list
-        pickBase = brain.pathBase(tok)
+        pickBase = brain.pathBase(shellPlain(tok))
         pickSel = 0
         picking = true
         return true
@@ -1044,7 +1056,7 @@ class Session {
             }
         }
         // risco pelo contexto (todos os comandos da linha, sudo/root e a pasta atual), com o motivo
-        var risk = lineRisk(ed.line, recipes.asRoot, cwd)
+        var risk = lineRisk(flatLine(), recipes.asRoot, cwd)
         if (risk.level == RiskLevel.DANGER) {
             out.add("")
             for (var t in wrapText(tr("⚠ PERIGO: este comando ", "⚠ DANGER: this command ") + risk.reason + tr(" O KofTerm nunca sugere isso.", " KofTerm never suggests it."), w - 1)) {
@@ -1056,7 +1068,7 @@ class Session {
                 out.add(" " + esc() + "[1;33m" + t + esc() + "[0m")
             }
         }
-        var entries = tab.index.entriesForLine(ed.line)
+        var entries = tab.index.entriesForLine(flatLine())
         if (entries.size == 0) {
             out.add("")
             if (trimmed(ed.line).length() == 0) {
@@ -1088,7 +1100,7 @@ class Session {
                     out.add(" " + esc() + "[90m" + t + esc() + "[0m")
                 }
             } else {
-                var words = commandWords(ed.line)
+                var words = commandWords(flatLine())
                 var name = ""
                 if (words.size > 0) {
                     name = words.get(0)
@@ -1114,7 +1126,7 @@ class Session {
         if (pkg.length() > 0 && !isInstalled(prog)) {
             missingLines(out, prog, installCommand(pkg), w)
         }
-        var used = tab.index.optionsInLine(entry, ed.line)
+        var used = tab.index.optionsInLine(entry, flatLine())
         if (used.size > 0) {
             out.add("")
             out.add(" " + esc() + "[1;32m" + tr("NA SUA LINHA", "ON YOUR LINE") + esc() + "[0m")
@@ -1131,7 +1143,7 @@ class Session {
                 for (var t in wrapText(other.summary, w - 3)) {
                     out.add("   " + t)
                 }
-                var oUsed = tab.index.optionsInLine(other, ed.line)
+                var oUsed = tab.index.optionsInLine(other, flatLine())
                 if (oUsed.size > 0) {
                     panelOptions(out, oUsed, w)
                 }
@@ -1232,7 +1244,7 @@ class Session {
             mouseCaptured = false
             print(esc() + "[?1000l" + esc() + "[?1006l")
         }
-        tab.show(ed.line, rows, cols)
+        tab.show(flatLine(), rows, cols)
     }
 
     closeTab() {
@@ -1271,7 +1283,17 @@ class Session {
     // na mesma posicao em que ela estava desenhada.
     submit() {
         var line = ed.line
-        var size = lineBytes(line)
+        // texto colado pode ter varias linhas: o limite do Linux e de cada uma
+        var lines = splitOn(line, "\n")
+        var size = 0
+        var secret = false
+        for (var l in lines) {
+            var n = lineBytes(l)
+            if (n > size) {
+                size = n
+            }
+            secret = secret || privateLine(l)
+        }
         if (size > MAX_LINE) {
             ed.end()
             notice = tr("Linha longa demais (" + size + " bytes, o limite é " + MAX_LINE + "): o Linux cortaria o fim e rodaria um comando incompleto. Nada rodou. Salve num arquivo e use bash arquivo.sh.",
@@ -1282,13 +1304,49 @@ class Session {
         editing = false
         ed.clear()
         // senha, token ou linha começando com espaço: vai para o bash, mas não fica gravada
-        if (!privateLine(line) && hist.add(line)) {
-            appendLine(histPath, line)
+        for (var l in lines) {
+            if (!secret && hist.add(l)) {
+                appendLine(histPath, l)
+            }
         }
         hist.resetBrowse()
-        brain.commandSent(line, feats)
+        if (lines.size == 1) {
+            brain.commandSent(line, feats)
+        } else {
+            brain.commandSent("", feats) // um codigo de saida so nao ensina varias linhas
+        }
         render()
-        sendText(line + "\r")
+        syncPaste()
+        sendText(line.replace("\n", "\r") + "\r")
+    }
+
+    Boolean canAccept() {
+        return ghost.length() > 0 && !ghostIsNotice
+    }
+
+    // Na linha de comando, o terminal marca o texto colado, para um Enter colado nao rodar nada.
+    // Num programa, quem decide e ele.
+    Boolean pasteOn = false
+
+    syncPaste() {
+        if (editing == pasteOn) {
+            return
+        }
+        pasteOn = editing
+        if (editing) {
+            print(esc() + "[?2004h")
+        } else {
+            print(esc() + "[?2004l")
+        }
+    }
+
+    // A linha para mostrar e explicar: varias linhas coladas ficam numa so.
+    String shownLine() {
+        return ed.line.replace("\n", "↵").replace("\u0009", " ")
+    }
+
+    String flatLine() {
+        return ed.line.replace("\n", "; ").replace("\u0009", " ")
     }
 
     acceptGhost() {
@@ -1324,6 +1382,9 @@ class Session {
         var i = 0
         while (i < ks.size) {
             var k = ks.get(i)
+            if (k.kind == K.CHAR && k.code < 32 && (tab.open || searching)) {
+                k = Key(K.CHAR, 32) // fim de linha colado numa busca
+            }
             if (holding) {
                 held.add(k)
                 i = i + 1
@@ -1423,19 +1484,19 @@ class Session {
             submit()
             return
         } else if (kind == K.TAB) {
-            if (ghost.length() > 0) {
+            if (canAccept()) {
                 acceptGhost()
             } else {
                 startPick() // varios arquivos possiveis: a lista para escolher
             }
         } else if (kind == K.RIGHT) {
-            if (ed.atEnd() && ghost.length() > 0) {
+            if (ed.atEnd() && canAccept()) {
                 acceptGhost()
             } else {
                 ed.right()
             }
         } else if (kind == K.WORD_RIGHT) {
-            if (ed.atEnd() && ghost.length() > 0 && !recipeMode()) {
+            if (ed.atEnd() && canAccept() && !recipeMode()) {
                 ed.insert(firstWord(ghost))
             } else {
                 ed.wordRight()
@@ -1465,7 +1526,7 @@ class Session {
             ed.set(hist.next(ed.line))
         } else if (kind == K.CTRL_C) {
             // o que foi cancelado fica na tela (sem sugestao) e o bash trata o ^C
-            var line = ed.line
+            var line = shownLine()
             editing = false
             ed.clear()
             hist.resetBrowse()
@@ -1494,6 +1555,9 @@ class Session {
             vt.cy = 0
             render()
             sendText("\r")
+            // o que vier em seguida espera o prompt novo, como no Ctrl+C
+            holding = true
+            holdUntil = stNow() + 1000L
             return
         }
         // desenha uma vez depois de todas as teclas que chegaram juntas (flushRender)
@@ -1517,7 +1581,7 @@ class Session {
             }
             return true
         }
-        if (kind == K.ENTER || kind == K.TAB || kind == K.RIGHT) {
+        if (kind == K.ENTER || kind == K.TAB || kind == K.RIGHT || kind == K.WORD_RIGHT) {
             endSearch(searchHits.size > 0)
             return true
         }
@@ -1545,7 +1609,7 @@ class Session {
         }
         if (kind == K.ENTER || kind == K.RIGHT) {
             var chosen = pickList.get(pickSel)
-            ed.insert(chosen.substring(pickBase.length(), chosen.length())) // na linha, sem rodar
+            ed.insert(shellSafe(chosen.substring(pickBase.length(), chosen.length()))) // na linha, sem rodar
             picking = false
             return true
         }

@@ -1,0 +1,104 @@
+// Nomes de arquivo na linha do bash. Modulo puro (sem libc), testado com `kof test src/shellword.kf`.
+//
+// Um nome de arquivo pode ter espaco, ; ou $( ): escrito como esta, o bash rodaria um pedaco dele.
+// O que o TAB escreve leva uma barra invertida antes de cada caractere especial, como no bash.
+
+// O caractere vale por si so, em qualquer lugar de uma palavra do bash?
+Boolean shellPlainChar(Int c) {
+    return c >= 48 && c <= 57 || c >= 64 && c <= 90 || c >= 97 && c <= 122 || c >= 128 ||
+        c == 95 || c == 45 || c == 46 || c == 47 || c == 44 || c == 43 || c == 58 || c == 61 || c == 37
+}
+
+String shellSafe(String name) {
+    var out = ""
+    var start = 0
+    var i = 0
+    while (i < name.length()) {
+        if (!shellPlainChar(name.charAt(i) as Int)) {
+            out = out + name.substring(start, i) + (92 as Char)
+            start = i
+        }
+        i = i + 1
+    }
+    return out + name.substring(start, name.length())
+}
+
+// O ultimo pedaco da linha, depois do ultimo espaco sem barra invertida antes.
+String pathToken(String line) {
+    var start = 0
+    var i = 0
+    while (i < line.length()) {
+        var c = line.charAt(i) as Int
+        if (c == 92) {
+            i = i + 1 // o proximo vale por si so
+        } else if (c == 32) {
+            start = i + 1
+        }
+        i = i + 1
+    }
+    return line.substring(start, line.length())
+}
+
+// O pedaco so tem letras comuns e barras invertidas completas? Com aspas, $, * ou ; o TAB nao
+// completa: seria preciso interpretar a linha como o bash.
+Boolean shellSimple(String tok) {
+    var i = 0
+    while (i < tok.length()) {
+        var c = tok.charAt(i) as Int
+        if (c == 92) {
+            i = i + 1
+            if (i >= tok.length()) {
+                return false
+            }
+        } else if (!shellPlainChar(c) && !(c == 126 && i == 0)) {
+            return false
+        }
+        i = i + 1
+    }
+    return true
+}
+
+// O texto sem as barras invertidas: o nome como esta no disco.
+String shellPlain(String tok) {
+    var out = ""
+    var start = 0
+    var i = 0
+    while (i < tok.length()) {
+        if (tok.charAt(i) as Int == 92) {
+            out = out + tok.substring(start, i)
+            start = i + 1
+            i = i + 1
+        }
+        i = i + 1
+    }
+    if (start > tok.length()) {
+        return out
+    }
+    return out + tok.substring(start, tok.length())
+}
+
+// Fim de linha, ESC e afins no nome: nem barra invertida resolve. O arquivo fica fora do TAB.
+Boolean hasControl(String name) {
+    var i = 0
+    while (i < name.length()) {
+        var c = name.charAt(i) as Int
+        if (c < 32 || c >= 127 && c < 160) {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+test "nome de arquivo vai para a linha sem poder rodar nada" {
+    var b = "" + (92 as Char)
+    assert(shellSafe("nota-1.txt") == "nota-1.txt", "nome comum nao muda")
+    assert(shellSafe("ação.txt") == "ação.txt", "acento nao muda")
+    assert(shellSafe("a;b") == "a" + b + ";b", "ponto e virgula")
+    assert(shellSafe("a $(b)") == "a" + b + " " + b + "$" + b + "(b" + b + ")", "espaco e $( )")
+    assert(shellPlain(shellSafe("x '&|<>#~!{}[]")) == "x '&|<>#~!{}[]", "ida e volta")
+    assert(pathToken("cat meu" + b + " arq") == "meu" + b + " arq", "espaco com barra nao separa")
+    assert(pathToken("cat meu arq") == "arq" && pathToken("cat ") == "", "espaco comum separa")
+    assert(shellSimple("~/a" + b + " b") && !shellSimple("a;b") && !shellSimple("a" + b), "o que o TAB completa")
+    assert(hasControl("a\nb") && !hasControl("a b"), "fim de linha no nome")
+}

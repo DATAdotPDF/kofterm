@@ -107,7 +107,7 @@ kof build src --target native --output build/kofterm && ./build/kofterm/Default/
 Rode os testes unitários (um arquivo por vez; todos precisam passar):
 
 ```bash
-for f in keys editor history prompt index model anon vt recipes; do kof test src/$f.kf --target native; done
+for f in keys editor history prompt index model anon vt recipes shellword; do kof test src/$f.kf --target native; done
 ```
 
 Para testar sem mexer nos seus dados, use uma pasta pessoal temporária:

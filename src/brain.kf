@@ -259,7 +259,7 @@ class Brain {
         if (sub.length() > 0) {
             return sub
         }
-        return completePath(cwd, tok)
+        return completePath(cwd, pathToken(line))
     }
 
     // "git co" -> "mmit" a partir das entradas do indice ("git commit", "git clone"...).
@@ -307,7 +307,7 @@ class Brain {
         if (matches.size == 0) {
             return ""
         }
-        var base = pathBase(tok)
+        var base = pathBase(shellPlain(tok))
         // prefixo comum de todos os candidatos
         var common = matches.get(0)
         for (var m in matches) {
@@ -320,7 +320,7 @@ class Brain {
         if (common.length() <= base.length()) {
             return ""
         }
-        return common.substring(base.length(), common.length())
+        return shellSafe(common.substring(base.length(), common.length()))
     }
 
     // O pedaco do token depois da ultima "/" (o nome que esta sendo completado).
@@ -334,11 +334,13 @@ class Brain {
 
     // Os nomes da pasta que comecam com o que foi digitado, em ordem alfabetica (no maximo 500).
     // Pastas ganham "/". A lista do TAB TAB.
-    List<String> pathCandidates(String cwd, String tok) {
+    // `typed` e o que esta na linha, com as barras invertidas; os nomes devolvidos sao os do disco.
+    List<String> pathCandidates(String cwd, String typed) {
         var matches = listOf<String>()
-        if (tok.contains("$") || tok.contains("*") || tok.contains("\"") || tok.contains("'")) {
+        if (!shellSimple(typed)) {
             return matches
         }
+        var tok = shellPlain(typed)
         var cut = tok.length()
         while (cut > 0 && tok.charAt(cut - 1) as Int != 47) {
             cut = cut - 1
@@ -362,7 +364,7 @@ class Brain {
         while (ent != 0L && matches.size < 500) {
             var name = textAt(ent + 19L, strlen(ent + 19L))
             var hiddenOk = base.startsWith(".") || !name.startsWith(".")
-            if (name != "." && name != ".." && hiddenOk && name.startsWith(base)) {
+            if (name != "." && name != ".." && hiddenOk && name.startsWith(base) && !hasControl(name)) {
                 if (buffer.peek8(ent + 18L) == 4) {
                     name = name + "/"
                 }

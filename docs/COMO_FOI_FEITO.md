@@ -171,7 +171,7 @@ O registro completo e datado está em [docs/JOURNAL.md](JOURNAL.md); os achados 
 kof build src --target native --output build/kofterm && ./build/kofterm/Default/Main
 ```
 ```bash
-for f in keys editor history prompt index model anon vt recipes; do kof test src/$f.kf --target native; done
+for f in keys editor history prompt index model anon vt recipes shellword; do kof test src/$f.kf --target native; done
 ```
 
 Opcional, os spikes da Fase 0 (numa janela de terminal de verdade, não por pipe):

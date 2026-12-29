@@ -16,7 +16,7 @@ Closes #
 
 <!-- Ex.: "? qual o gateway" agora mostra "ip r"; testes passando. -->
 
-- [ ] Os testes unitários passam (`for f in keys editor history prompt index model anon vt recipes; do kof test src/$f.kf --target native; done`)
+- [ ] Os testes unitários passam (`for f in keys editor history prompt index model anon vt recipes shellword; do kof test src/$f.kf --target native; done`)
 - [ ] Testei no KofTerm de verdade (distribuição/terminal: )
 
 ## Regras do projeto (CONTRIBUTING.md, seção 6)

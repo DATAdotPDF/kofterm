@@ -224,7 +224,9 @@ class Vt {
                 if (out.get(k) == EMPTY && k > 0) {
                     k = k - 1
                 }
-                out.set(k, out.get(k) + ch)
+                if (out.get(k).length() < CELL_MAX) {
+                    out.set(k, out.get(k) + ch)
+                }
             } else if (wd == 2) {
                 if (w > 1 && (col + out.size) % w == w - 1) {
                     out.add(SPACE)
@@ -416,7 +418,8 @@ class Vt {
                 if (csiCur < 0) {
                     csiCur = 0
                 }
-                csiCur = csiCur * 10 + (b - 48)
+                // com limite: um numero enorme (arquivo corrompido) estourava o Int ou prendia a tela
+                csiCur = clampInt(csiCur * 10 + (b - 48), 0, CSI_MAX)
             } else if (b == 59 || b == 58) {
                 pushArg()
             } else if (b >= 60 && b <= 63) {
@@ -475,6 +478,10 @@ class Vt {
             return
         }
     }
+
+    Int CSI_MAX = 65535
+    // Acentos que cabem numa letra: o texto de verdade usa poucos, e juntar milhares prendia a tela.
+    Int CELL_MAX = 32
 
     pushArg() {
         if (csiCount < 32) {
@@ -586,6 +593,9 @@ class Vt {
             return
         }
         var row = screen().get(lastY)
+        if (row.ch.get(lastX).length() >= CELL_MAX) {
+            return
+        }
         row.ch.set(lastX, row.ch.get(lastX) + s)
         dirty.set(lastY, true)
     }
@@ -831,6 +841,11 @@ class Vt {
         return v
     }
 
+    // Quantas linhas rolar: mais que a regiao inteira da no mesmo (tudo em branco).
+    Int regionArg() {
+        return clampInt(arg(0, 1), 1, bottom - top + 1)
+    }
+
     csi(Int f) {
         var priv = csiPrefix == 63
         var gt = csiPrefix == 62
@@ -909,7 +924,7 @@ class Vt {
             if (cy >= top && cy <= bottom) {
                 var oldTop = top
                 top = cy
-                scrollDown(arg(0, 1))
+                scrollDown(regionArg())
                 top = oldTop
                 cx = 0
             }
@@ -917,16 +932,16 @@ class Vt {
             if (cy >= top && cy <= bottom) {
                 var oldTop = top
                 top = cy
-                scrollUp(arg(0, 1))
+                scrollUp(regionArg())
                 top = oldTop
                 cx = 0
             }
         } else if (f == 83) { // S
-            scrollUp(arg(0, 1))
+            scrollUp(regionArg())
         } else if (f == 84 && csiCount <= 1) { // T
-            scrollDown(arg(0, 1))
+            scrollDown(regionArg())
         } else if (f == 98) { // b repete o ultimo caractere
-            var k = arg(0, 1)
+            var k = clampInt(arg(0, 1), 1, rows * cols)
             var last = " "
             if (cx > 0) {
                 last = screen().get(cy).ch.get(cx - 1)
@@ -968,7 +983,7 @@ class Vt {
         } else if (f == 104 || f == 108) { // h l
             setModes(priv, f == 104)
         } else if (f == 73) { // I tab para frente
-            var k = arg(0, 1)
+            var k = clampInt(arg(0, 1), 1, cols)
             while (k > 0) {
                 control(9)
                 k = k - 1
@@ -1104,10 +1119,10 @@ class Vt {
             } else if (p == 38 || p == 48) {
                 var color = ""
                 if (i + 2 < csiCount && csiArgs.get(i + 1) == 5) {
-                    color = num(p) + ";5;" + num(csiArgs.get(i + 2))
+                    color = num(p) + ";5;" + num(clampInt(csiArgs.get(i + 2), 0, 255))
                     i = i + 2
                 } else if (i + 4 < csiCount && csiArgs.get(i + 1) == 2) {
-                    color = num(p) + ";2;" + num(csiArgs.get(i + 2)) + ";" + num(csiArgs.get(i + 3)) + ";" + num(csiArgs.get(i + 4))
+                    color = num(p) + ";2;" + num(clampInt(csiArgs.get(i + 2), 0, 255)) + ";" + num(clampInt(csiArgs.get(i + 3), 0, 255)) + ";" + num(clampInt(csiArgs.get(i + 4), 0, 255))
                     i = i + 4
                 }
                 if (p == 38) {
@@ -1541,6 +1556,27 @@ test "texto com emoji nunca e cortado no meio do par" {
     v.feedAll(vtBytes("\r\n"))
     v.putText("ok  ")
     assert(v.vtTrimmed(1) == "ok", "trimmed")
+}
+
+test "numeros enormes nas sequencias nao derrubam nem prendem a tela" {
+    for (var f in listOf(64, 80, 98, 83, 84, 76, 77, 73, 67, 88)) {
+        var v = vtNew(4, 10)
+        v.feedAll(listOf(97, 98, 99, 27, 91, 50, 49, 52, 55, 52, 56, 51, 54, 52, 55, f, 13, 122))
+        assert(v.screen().size == 4 && v.cx == 1, "ESC [ 2147483647 com qualquer final")
+    }
+    var c = vtNew(4, 10)
+    // ESC [ 38;2;9999999999;0;300 m x
+    c.feedAll(listOf(27, 91, 51, 56, 59, 50, 59, 57, 57, 57, 57, 57, 57, 57, 57, 57, 57, 59, 48, 59, 51, 48, 48, 109, 120))
+    assert(c.screen().get(0).at.get(0) == "38;2;255;0;255", "cor limitada a 255")
+    var a = vtNew(4, 10)
+    a.feedAll(listOf(101))
+    var i = 0
+    while (i < 500) {
+        a.feedAll(listOf(204, 129))
+        i = i + 1
+    }
+    a.feedAll(listOf(120))
+    assert(a.screen().get(0).ch.get(0).length() == 32 && a.screen().get(0).ch.get(1) == "x", "acentos demais numa letra")
 }
 
 test "emoji acima de U+FFFF ocupa duas colunas; acento combinante junta-se" {

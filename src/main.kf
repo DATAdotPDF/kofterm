@@ -141,6 +141,11 @@ main() {
     var latePath = lateFlag(dir, token)
     var lateMarked = false
     var late = listOf<Int>()
+    // o que foi digitado sem Enter enquanto um comando comum rodava: vai para a linha no prompt
+    var ahead = listOf<Int>()
+    var escWait = malloc(16L) // 30 ms
+    buffer.poke64(escWait, 0L)
+    buffer.poke64(escWait + 8L, 30000000L)
     var holdKeys = false // o bash esta lendo a sobra: teclas novas esperam o prompt
     try {
         buffer.poke32(fds, Sys.STDIN)
@@ -231,6 +236,7 @@ main() {
                             } else if (r == Feed.MARK && scanner.asksLate()) {
                                 session.sendByte(30)
                                 holdKeys = true
+                                ahead = listOf<Int>() // o gancho devolve tudo o que sobrou
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.bringsLate()) {
                                 scanner.addLate(late)
@@ -250,6 +256,10 @@ main() {
                                     session.onKeys(KeyDecoder().decode(late))
                                     late = listOf<Int>()
                                 }
+                                if (ahead.size > 0 && ttyDropPartial(child.master)) {
+                                    session.onKeys(KeyDecoder().decode(ahead))
+                                    ahead = listOf<Int>()
+                                }
                                 i = i + 1L
                             } else {
                                 i = i + 1L
@@ -265,6 +275,14 @@ main() {
                         kill(child.pid, Sys.SIGHUP)
                         running = false
                     } else if (session.editing) {
+                        // ESC no fim da leitura: uma seta cortada ao meio (SSH) ou a tecla Esc
+                        buffer.poke32(fds + 4L, Sys.POLLIN)
+                        if (buffer.peek8(buf + n - 1L) == 27 && n < Loop.CHUNK && ppoll(fds, 1L, escWait, 0L) > 0) {
+                            var more = read(Sys.STDIN, buf + n, Loop.CHUNK - n)
+                            if (more > 0L) {
+                                n = n + more
+                            }
+                        }
                         session.onKeys(keys.decode(toList(buf, n)))
                         work = work + 4 + ((n / 16L) as Int)
                         // texto colado chega em pedacos: desenha quando nao ha mais nada esperando
@@ -276,6 +294,11 @@ main() {
                         if (!lateMarked && ttyIsRaw(child.master)) {
                             saveFile(latePath, "")
                             lateMarked = true
+                        }
+                        if (ttyIsRaw(child.master) || !ttyEchoes(child.master)) {
+                            ahead = listOf<Int>() // tecla de um programa como o vim, ou uma senha
+                        } else {
+                            addAhead(ahead, buf, n)
                         }
                         writeAll(child.master, buf, n)
                     }
@@ -313,10 +336,26 @@ main() {
     }
     close(child.master)
     close(sfd)
+    free(escWait)
     free(info)
     free(buf)
     free(fds)
     free(ws)
     free(saved)
     process.exit(exitCode)
+}
+
+// Guarda a linha que esta sendo digitada para um comando que roda. Enter, Ctrl+C, Ctrl+D, Ctrl+U,
+// Ctrl+Z e Ctrl+Barra a entregam ou apagam.
+addAhead(List<Int> ahead, Long buf, Long n) {
+    var i = 0L
+    while (i < n) {
+        var b = buffer.peek8(buf + i)
+        if (b == 13 || b == 10 || b == 3 || b == 4 || b == 21 || b == 26 || b == 28) {
+            ahead.clear()
+        } else if (ahead.size < 4000) {
+            ahead.add(b)
+        }
+        i = i + 1L
+    }
 }

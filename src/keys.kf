@@ -58,7 +58,26 @@ class KeyDecoder {
         var i = 0
         while (i < all.size) {
             var b = all.get(i)
-            if (b == 27) {
+            if (pasting && b < 128) {
+                if (b == 27) {
+                    var end = pasteEnd(all, i)
+                    if (end == 0) {
+                        while (i < all.size) {
+                            pending.add(all.get(i))
+                            i = i + 1
+                        }
+                        return out
+                    }
+                    if (end > 1) {
+                        pasting = false
+                        pasteBreaks = 0 // o fim de linha no fim do texto colado nao conta
+                    }
+                    i = i + end
+                    continue
+                }
+                pasteByte(b, out)
+                i = i + 1
+            } else if (b == 27) {
                 var used = escape(all, i, out)
                 if (used == 0) {
                     // sequencia incompleta: espera o resto no proximo read
@@ -70,6 +89,7 @@ class KeyDecoder {
                 }
                 i = i + used
             } else if (b >= 128) {
+                pasteFlush(out)
                 var used = utf8(all, i, out)
                 if (used == 0) {
                     while (i < all.size) {
@@ -85,6 +105,48 @@ class KeyDecoder {
             }
         }
         return out
+    }
+
+    // Texto colado (o terminal o manda entre ESC [ 200 ~ e ESC [ 201 ~): tudo e texto. Enter e TAB
+    // colados viram os caracteres 10 e 9 na linha, e nada roda ate a pessoa apertar Enter.
+    Boolean pasting = false
+    Int pasteBreaks = 0
+    Boolean pasteCr = false
+
+    pasteFlush(List<Key> out) {
+        while (pasteBreaks > 0) {
+            out.add(Key(K.CHAR, 10))
+            pasteBreaks = pasteBreaks - 1
+        }
+        pasteCr = false
+    }
+
+    pasteByte(Int b, List<Key> out) {
+        if (b == 10 && pasteCr) {
+            pasteCr = false // \r\n e um fim de linha so
+        } else if (b == 13 || b == 10) {
+            pasteBreaks = pasteBreaks + 1
+            pasteCr = b == 13
+        } else if (b == 9 || b >= 32 && b < 127) {
+            pasteFlush(out)
+            out.add(Key(K.CHAR, b))
+        }
+    }
+
+    // Bytes de ESC [ 201 ~ a partir de i: 6; 1 se este ESC e so lixo no texto; 0 se falta ler.
+    Int pasteEnd(List<Int> all, Int i) {
+        var mark = listOf(27, 91, 50, 48, 49, 126)
+        var k = 0
+        while (k < mark.size) {
+            if (i + k >= all.size) {
+                return 0
+            }
+            if (all.get(i + k) != mark.get(k)) {
+                return 1
+            }
+            k = k + 1
+        }
+        return mark.size
     }
 
     Key control(Int b) {
@@ -212,6 +274,11 @@ class KeyDecoder {
             if (params == "5;2") { return Key(K.SHIFT_PAGE_UP, 0) }
             if (params == "6;2") { return Key(K.SHIFT_PAGE_DOWN, 0) }
             if (params == "3") { return Key(K.DELETE, 0) }
+            if (params == "200") {
+                pasting = true
+                pasteBreaks = 0
+                pasteCr = false
+            }
             if (params == "1" || params == "7") { return Key(K.HOME, 0) }
             if (params == "4" || params == "8") { return Key(K.END, 0) }
         }
@@ -369,4 +436,27 @@ test "tab, backspace, ctrl-c" {
     assert(ks.get(0).kind == K.TAB, "tab")
     assert(ks.get(1).kind == K.BACKSPACE, "backspace")
     assert(ks.get(2).kind == K.CTRL_C, "ctrl-c")
+}
+
+test "texto colado nao vira Enter nem TAB" {
+    var d = KeyDecoder()
+    var got = ""
+    // ESC[200~ a TAB b CR LF c CR ESC[201~ Enter, cortado em dois pedacos em cada posicao
+    var all = listOf(27, 91, 50, 48, 48, 126, 97, 9, 98, 13, 10, 99, 13, 27, 91, 50, 48, 49, 126, 13)
+    var cut = 2 // um ESC sozinho no fim da leitura e a tecla Esc
+    while (cut < all.size) {
+        d = KeyDecoder()
+        got = ""
+        var a = listOf<Int>()
+        var b = listOf<Int>()
+        var i = 0
+        while (i < all.size) {
+            if (i < cut) { a.add(all.get(i)) } else { b.add(all.get(i)) }
+            i = i + 1
+        }
+        for (var k in d.decode(a)) { if (k.kind != K.IGNORE) { got = got + k.kind + ":" + k.code + " " } }
+        for (var k in d.decode(b)) { if (k.kind != K.IGNORE) { got = got + k.kind + ":" + k.code + " " } }
+        assert(got == "1:97 1:9 1:98 1:10 1:99 2:0 ", "colar cortado em dois pedacos")
+        cut = cut + 1
+    }
 }

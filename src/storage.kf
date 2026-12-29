@@ -13,16 +13,17 @@ String dataDir() {
     return dir
 }
 
-saveFile(String path, String content) {
+Boolean saveFile(String path, String content) {
     var fd = open(path, Sys.O_WRITE_TRUNC, Sys.MODE_600)
     if (fd < 0) {
-        return
+        return false
     }
     var p = strdup(content)
-    writeAll(fd, p, strlen(p))
+    var ok = writeAll(fd, p, strlen(p))
     free(p)
     close(fd)
     chmod(path, Sys.MODE_600)
+    return ok
 }
 
 // Grava uma linha por vez: juntar tudo numa String so gasta memoria ao quadrado do tamanho (163 MB
@@ -254,29 +255,43 @@ List<String> listFiles(String dir, String suffix) {
     return out
 }
 
-// Copia um arquivo byte a byte e aplica o modo (0644, 0755...).
+// Copia um arquivo byte a byte e aplica o modo (0644, 0755...). A copia so toma o lugar do arquivo
+// antigo depois de completa: com o disco cheio, o antigo continua inteiro e a funcao devolve false.
 Boolean copyFile(String from, String to, Int mode) {
     var src = open(from, Sys.O_RDONLY, 0)
     if (src < 0) {
         return false
     }
-    unlink(to)
-    var dst = open(to, Sys.O_WRITE_TRUNC, mode)
+    var part = to + ".parte"
+    unlink(part)
+    var dst = open(part, Sys.O_WRITE_TRUNC, mode)
     if (dst < 0) {
         close(src)
         return false
     }
     var buf = malloc(65536L)
     var n = read(src, buf, 65536L)
-    while (n > 0L) {
-        writeAll(dst, buf, n)
-        n = read(src, buf, 65536L)
+    var ok = true
+    while (n > 0L && ok) {
+        ok = writeAll(dst, buf, n)
+        if (ok) {
+            n = read(src, buf, 65536L)
+        }
     }
     free(buf)
     close(src)
-    close(dst)
-    chmod(to, mode)
+    var closed = close(dst) == 0
+    chmod(part, mode)
+    if (!ok || n < 0L || !closed || rename(part, to) != 0) {
+        unlink(part)
+        return false
+    }
     return true
+}
+
+// Texto entre aspas simples num script do bash. Uma aspa simples dentro dele fecha, vira "'" e reabre.
+String shellQuoted(String text) {
+    return "'" + text.replace("'", "'\"'\"'") + "'"
 }
 
 // Argumentos da linha de comando, lidos de /proc/self/cmdline (separados por NUL).
@@ -315,6 +330,9 @@ List<String> commandArgs() {
 // arquivo, e o KofTerm deixaria de ver o prompt. As funcoes sudo e bash abaixo abrem esses
 // shells ja com este arquivo; qualquer outro uso de sudo/bash passa direto. A linha digitada
 // continua a mesma (a tela mostra "sudo -i").
+//
+// O PROMPT_COMMAND da pessoa fica numa linha so dele: juntar com ; dava erro de sintaxe quando ele
+// terminava em espaco, & ou comentario, e o KofTerm deixava de ver o prompt.
 //
 // Antes de cada prompt, ESC ( B e SI voltam as letras normais: um programa morto no meio de um
 // desenho, ou um `cat` de binario, deixaria a linha de comando ilegivel.
@@ -367,8 +385,8 @@ String shellRc(String dir, Boolean login, String token) {
         extra = "cd ~\n" // sudo -i comeca na pasta do root
     }
     return "# KofTerm: gerado a cada inicio. Nao edite.\n" +
-        "__kofterm_rc='" + rc + "'\n" +
-        "__kofterm_login='" + rcLogin + "'\n" +
+        "__kofterm_rc=" + shellQuoted(rc) + "\n" +
+        "__kofterm_login=" + shellQuoted(rcLogin) + "\n" +
         "sudo() {\n" +
         "  case \"$*\" in\n" +
         "    -i|su|'su -'|'su root'|'su - root'|'-i bash') command sudo -H bash --noediting --rcfile \"$__kofterm_login\" -i ;;\n" +
@@ -393,12 +411,12 @@ String shellRc(String dir, Boolean login, String token) {
         "  done\n" +
         "  [ -z \"$c\" ] || printf %s '" + esc + "]7770;" + token + ";='\"$c\"'" + bel + "' >&2\n" +
         "}\n" +
-        "__kofterm_pre() { __kofterm_s=$?; [ ! -e '" + lateFlag(dir, token) + "' ] || __kofterm_late; printf %s '" + esc + "(B\u000f' >&2; }\n" +
+        "__kofterm_pre() { __kofterm_s=$?; [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; printf %s '" + esc + "(B\u000f' >&2; }\n" +
         "__kofterm_hook() {\n" +
         "  if [[ \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" == \"declare -a\"* ]]; then\n" +
         "    [[ \"${PROMPT_COMMAND[0]}\" == __kofterm_pre ]] || PROMPT_COMMAND=(__kofterm_pre \"${PROMPT_COMMAND[@]}\" __kofterm_prompt)\n" +
         "  else\n" +
-        "    case \"$PROMPT_COMMAND\" in \"__kofterm_pre;\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre;${PROMPT_COMMAND:+${PROMPT_COMMAND%;};}__kofterm_prompt\" ;; esac\n" +
+        "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n__kofterm_prompt\" ;; esac\n" +
         "  fi\n" +
         "}\n" +
         "__kofterm_prompt() { [[ \"$PS1\" == *\"$__kofterm_mark\" ]] || PS1=\"$PS1$__kofterm_mark\"; __kofterm_hook; }\n" +

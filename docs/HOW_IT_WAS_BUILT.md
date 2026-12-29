@@ -169,7 +169,7 @@ The full, dated log is in [docs/JOURNAL.md](JOURNAL.md); KOF findings are in [do
 kof build src --target native --output build/kofterm && ./build/kofterm/Default/Main
 ```
 ```bash
-for f in keys editor history prompt index model anon vt recipes; do kof test src/$f.kf --target native; done
+for f in keys editor history prompt index model anon vt recipes shellword; do kof test src/$f.kf --target native; done
 ```
 
 Optional, the Phase 0 spikes (in a real terminal window, not through a pipe):

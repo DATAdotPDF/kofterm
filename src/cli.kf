@@ -107,7 +107,10 @@ Int runContribute(List<String> args) {
     for (var l in out) {
         content = content + l + "\n"
     }
-    saveFile("kofterm-contrib.kofdata", content)
+    if (!saveFile("kofterm-contrib.kofdata", content)) {
+        println("kofterm: nao consegui gravar kofterm-contrib.kofdata nesta pasta. Confira a permissao e o espaco em disco.")
+        return 1
+    }
     println("Gravado: kofterm-contrib.kofdata (" + (out.size - 2) + " linhas)")
     println("")
     println("Para contribuir (so se quiser):")
@@ -119,6 +122,20 @@ Int runContribute(List<String> args) {
     return 0
 }
 
+// loadLines devolve vazio quando nao consegue ler, e vazio passaria como valido: pasta, arquivo sem
+// permissao ou <(comando), que nao tem tamanho.
+Boolean canCheck(String path) {
+    var fd = open(path, Sys.O_RDONLY, 0)
+    if (fd < 0) {
+        return false
+    }
+    var buf = malloc(1L)
+    var ok = lseek(fd, 0L, Sys.SEEK_END) >= 0L && lseek(fd, 0L, Sys.SEEK_SET) == 0L && read(fd, buf, 1L) >= 0L
+    free(buf)
+    close(fd)
+    return ok
+}
+
 Int runCheck(List<String> args) {
     var dir = dataDir()
     var anon = buildAnonymizer(dir)
@@ -128,6 +145,10 @@ Int runCheck(List<String> args) {
     while (i < args.size) {
         var path = args.get(i)
         files = files + 1
+        if (!canCheck(path)) {
+            println(path + ": nao consegui ler (precisa ser um arquivo comum, com permissao de leitura)")
+            bad = bad + 1
+        }
         var n = 0
         for (var l in loadLines(path)) {
             n = n + 1
@@ -155,33 +176,39 @@ Int runInstall() {
     var dir = dataDir()
     var root = sourceRoot()
     var home = getenv("HOME")
-    var ok = copyFile("/proc/self/exe", dir + "/kofterm.new", Sys.MODE_755)
-    if (ok) {
-        unlink(dir + "/kofterm")
-        // rename via copia: o binario em uso pode ser o proprio destino
-        ok = copyFile(dir + "/kofterm.new", dir + "/kofterm", Sys.MODE_755)
-        unlink(dir + "/kofterm.new")
-    }
-    if (!ok) {
-        println("kofterm: nao consegui copiar o programa para " + dir)
+    unlink(dir + "/kofterm.new") // resto de uma instalacao interrompida ate a 0.9.3
+    if (!copyFile("/proc/self/exe", dir + "/kofterm", Sys.MODE_755)) {
+        println("kofterm: nao consegui copiar o programa para " + dir + ". Confira o espaco em disco e a permissao da pasta. Se havia uma versao instalada, ela continua la.")
         return 1
     }
     for (var sub in listOf("index", "corpus", "recipes", "datasets", "datasets/contrib")) {
         mkdir(dir + "/" + sub, Sys.MODE_755)
     }
     var copied = 0
+    var failed = 0
     for (var sub in listOf("index", "corpus", "recipes", "datasets/contrib")) {
         for (var f in listFiles(root + "/" + sub, "")) {
             var name = f.substring(f.lastIndexOf("/") + 1, f.length())
-            if (!name.startsWith(".") && copyFile(f, dir + "/" + sub + "/" + name, 420)) {
-                copied = copied + 1
+            if (!name.startsWith(".")) {
+                if (copyFile(f, dir + "/" + sub + "/" + name, 420)) {
+                    copied = copied + 1
+                } else {
+                    failed = failed + 1
+                }
             }
         }
+    }
+    if (failed > 0) {
+        println("kofterm: " + failed + " arquivo(s) de indice e corpus nao foram copiados para " + dir + ". Confira o espaco em disco e instale de novo.")
+        return 1
     }
     mkdir(home + "/.local", Sys.MODE_755)
     mkdir(home + "/.local/bin", Sys.MODE_755)
     unlink(home + "/.local/bin/kofterm")
-    symlink(dir + "/kofterm", home + "/.local/bin/kofterm")
+    if (symlink(dir + "/kofterm", home + "/.local/bin/kofterm") != 0) {
+        println("kofterm: o programa foi copiado para " + dir + "/kofterm, mas nao consegui criar o comando em " + home + "/.local/bin/kofterm. Confira a permissao dessa pasta.")
+        return 1
+    }
     // de onde veio esta instalacao, para o `kofterm update` mostrar o comando certo
     var origin = "release"
     if (access(root + "/.git", 0) == 0) {
@@ -199,10 +226,15 @@ Int runInstall() {
 
 Int runUninstall(List<String> args) {
     var purge = false
-    for (var a in args) {
-        if (a == "--purge") {
-            purge = true
+    var i = 2
+    while (i < args.size) {
+        if (args.get(i) != "--purge") {
+            println("uso: kofterm uninstall [--purge]")
+            println("Nada foi removido.")
+            return 2
         }
+        purge = true
+        i = i + 1
     }
     var dir = dataDir()
     var home = getenv("HOME")
@@ -287,7 +319,7 @@ Int runUpdate() {
     if (repo.length() > 0 && access(repo + "/.git", 0) == 0) {
         println("Você instalou pelo código, em " + repo + ". Para atualizar, rode:")
         println("")
-        println("  cd " + repo + " && git pull && ./install.sh")
+        println("  cd " + shellSafe(repo) + " && git pull && ./install.sh")
     } else if (origin == "release") {
         println("Você instalou pela release pronta. Para atualizar:")
         println("")
@@ -351,13 +383,19 @@ Int runLang(List<String> args) {
     }
     var want = args.get(2)
     if (want == "en") {
-        saveFile(dir + "/lang", "en\n")
+        if (!saveFile(dir + "/lang", "en\n")) {
+            println("kofterm: could not save " + dir + "/lang")
+            return 1
+        }
         println("KofTerm in English from the next window: type exit and open kofterm again.")
         println("The index, the screens and the ? recipes are in English.")
         return 0
     }
     if (want == "pt" || want == "pt_BR") {
-        saveFile(dir + "/lang", "pt\n")
+        if (!saveFile(dir + "/lang", "pt\n")) {
+            println("kofterm: nao consegui gravar " + dir + "/lang")
+            return 1
+        }
         println("KofTerm em português a partir da próxima janela: digite exit e abra o kofterm de novo.")
         return 0
     }
