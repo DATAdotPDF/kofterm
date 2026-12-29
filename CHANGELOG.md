@@ -8,6 +8,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
 - Text pasted at the prompt no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
 - When you typed a command that asks for a password while another command was still running, the password could reach the screen and the history. What you type while a program hides it now goes only to that program
+- A command typed just before the prompt came back could still leak the answer you gave it, such as a password. KofTerm took the answer as a new command and saved it in the history. It now waits for Bash to finish that command. This covers hidden answers (`read -s`, `sudo`) and visible ones
 
 ### Fixed
 - What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command
@@ -37,7 +38,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Page Down in the F1 details no longer causes an error in a window with only two lines
 
 ### Changed
-- `kofterm selftest` has 38 checks
+- `kofterm selftest` has 39 checks
 - `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), or if a simple command gets slow by the end
 
 ## [0.9.3] - 28/12/2026

@@ -438,7 +438,6 @@ class Session {
     onPrompt(Int status, String dir, Boolean root) {
         lastStatus = status
         more = false
-        sentLines = false
         vt.wantsPaste = false
         cwd = dir
         recipes.asRoot = root
@@ -449,12 +448,22 @@ class Session {
         if (editing && draftAfterClear.length() == 0) {
             draftAfterClear = ed.line // o bash rodou uma linha que ja esperava: a digitada continua
         }
-        editing = true
-        searching = false
-        picking = false
         if (view > 0) {
             leaveView()
         }
+        if (sentLines) {
+            editing = false // o bash ja tem uma linha para rodar: ela pode ler o teclado
+            return
+        }
+        openLine()
+    }
+
+    // A linha de comando e do KofTerm, a partir de onde o cursor esta.
+    openLine() {
+        sentLines = false
+        editing = true
+        searching = false
+        picking = false
         ed.set(draftAfterClear)
         draftAfterClear = ""
         startRow = vt.cy
@@ -1472,6 +1481,8 @@ class Session {
     // O que foi digitado enquanto um comando rodava. `ahead` e a linha ainda sem Enter; so serve para
     // o que chega depois que o gancho do prompt ja olhou o terminal (veja shellRc).
     List<Int> ahead = listOf<Int>()
+    // Um Enter foi direto para o terminal e o gancho do prompt ainda nao recolheu as sobras: se o
+    // prompt aparecer assim, a linha chegou depois que o gancho olhou, e o bash vai roda-la.
     Boolean sentLines = false
     Boolean typedOut = false
 

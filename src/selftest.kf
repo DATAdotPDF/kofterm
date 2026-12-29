@@ -451,6 +451,60 @@ Int runSelftest() {
     s.waitExit(10000)
     s.finish()
 
+    // 4d. a linha que pede uma resposta chega ao bash depois que o gancho olhou o terminal e antes de o
+    // prompt aparecer: a janela achava que estava no prompt e gravava a resposta. O PROMPT_COMMAND
+    // lento alarga esse instante. Metade com `read -s`, metade com a resposta visível
+    saveFile(rcFile, "PROMPT_COMMAND='sleep 0.3'\n")
+    s = stStart(exe, home)
+    s.settle(800)
+    var answered = 0
+    var seen = 0
+    var turn = 0
+    while (turn < 12) {
+        var flags = "-r"
+        var word = "goiabada_falsa"
+        if (turn % 2 == 0) {
+            flags = "-rs"
+            word = "maracuja_falso" // esta nunca pode aparecer; a outra o terminal mostra
+        }
+        s.send("echo ANTES_$((500+" + turn + "))\r")
+        s.expect("ANTES_" + (500 + turn), 5000)
+        s.settle(100)
+        s.send("read " + flags + " x; echo LIDO_$((700+" + turn + "))_${#x}\r")
+        s.settle(600)
+        s.out = ""
+        s.send(word)
+        s.settle(150) // como uma pessoa: o texto fica à vista antes do Enter
+        s.send("\r")
+        var got = "LIDO_" + (700 + turn) + "_14"
+        var by = stNow() + 5000L
+        while (stNow() < by && !s.out.contains(got)) {
+            s.pump(50)
+        }
+        if (s.out.contains(got)) {
+            answered = answered + 1
+        }
+        if (s.out.contains("maracuja")) {
+            seen = seen + 1
+        }
+        s.settle(600)
+        turn = turn + 1
+    }
+    var saved = 0
+    for (var f in listOf("history", "events")) {
+        for (var h in loadLines(home + "/.local/share/kofterm/" + f)) {
+            if (h.contains("maracuja") || h.contains("goiabada")) {
+                saved = saved + 1
+            }
+        }
+    }
+    rep.check(answered == 12 && seen == 0 && saved == 0, "resposta a um comando digitado antes do prompt",
+        "" + answered + " de 12 chegaram, " + seen + " na tela, " + saved + " gravadas")
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+    unlink(rcFile)
+
     // 5 a 12 numa sessão só
     s = stStart(exe, home)
     // 4c. desenho de linhas que ficou ligado (ESC ( 0 e SO, em base64) não estraga o prompt

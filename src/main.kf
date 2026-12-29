@@ -148,6 +148,7 @@ main() {
     var holdKeys = false // o bash esta lendo a sobra: teclas novas esperam o prompt
     var hasStart = false // este bash avisa quando um comando comeca (PS0)
     var startBy = 0L // ate quando esperar esse aviso com o teclado parado
+    var lineWaits = false // no prompt, com uma linha digitada antes da hora que o bash vai rodar
     var checkWait = malloc(16L) // 50 ms
     buffer.poke64(checkWait, 0L)
     buffer.poke64(checkWait + 8L, 50000000L)
@@ -170,6 +171,23 @@ main() {
             if (startBy > 0L && stNow() >= startBy) {
                 startBy = 0L
                 holdKeys = false // o aviso nao veio: um Ctrl+C precisa poder chegar
+                if (lineWaits && ttyDropPartial(child.master)) {
+                    // a linha sumiu (um PROMPT_COMMAND a leu): o bash espera um comando
+                    lineWaits = false
+                    session.openLine()
+                    if (!session.runNext()) {
+                        for (var b in session.ahead) {
+                            late.add(b)
+                        }
+                        session.ahead = listOf<Int>()
+                        var again = late
+                        late = listOf<Int>()
+                        session.onKeys(KeyDecoder().decode(again))
+                    }
+                    session.afterOutput()
+                } else if (lineWaits) {
+                    startBy = stNow() + 1000L // continua no terminal: o bash ainda vai ler
+                }
             }
             if (!holdKeys) {
                 session.checkPaste()
@@ -252,17 +270,27 @@ main() {
                                 holdKeys = true
                                 startBy = stNow() + 1000L // um PROMPT_COMMAND lento nao pode prender o Ctrl+C
                                 session.ahead = listOf<Int>() // o gancho devolve tudo o que sobrou
+                                session.sentLines = false
+                                lineWaits = false
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.bringsLate()) {
                                 scanner.addLate(late)
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.asksMore()) {
                                 // no meio de um bloco colado, o que se digita espera o bloco acabar
+                                lineWaits = false
                                 holdKeys = session.onMore() && hasStart
                                 startBy = stNow() + 1000L
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.asksStart()) {
                                 hasStart = true
+                                lineWaits = false
+                                if (session.editing) {
+                                    // o bash roda uma linha que nao saiu do editor: o teclado e dela
+                                    saveFile(latePath, "")
+                                    lateMarked = true
+                                    session.giveUp()
+                                }
                                 if (startBy > 0L) {
                                     holdKeys = false
                                     startBy = 0L
@@ -281,12 +309,24 @@ main() {
                                 session.onPrompt(scanner.status(), bytesToString(scanner.cwdBytes()), scanner.euid() == 0)
                                 holdKeys = false
                                 promptEcho = ttyEchoes(child.master) && !ttyIsRaw(child.master)
-                                if (lateMarked) {
-                                    unlink(latePath)
-                                    lateMarked = false
+                                lineWaits = !session.editing
+                                if (lineWaits != lateMarked) {
+                                    // com uma linha esperando, o proximo prompt recolhe o que ela nao ler
+                                    if (lineWaits) {
+                                        saveFile(latePath, "")
+                                    } else {
+                                        unlink(latePath)
+                                    }
+                                    lateMarked = lineWaits
                                 }
                                 late = session.withoutHidden(late) // resto de uma senha: nao vai para a tela
-                                if (session.runNext()) {
+                                if (lineWaits) {
+                                    startBy = 0L
+                                    if (hasStart) {
+                                        startBy = stNow() + 1000L
+                                    }
+                                    session.releaseHeld()
+                                } else if (session.runNext()) {
                                     // `late` so volta ao terminal quando o comando comecar: antes disso
                                     // o bash o leria como parte de um for ou de um here-document
                                     holdKeys = hasStart
