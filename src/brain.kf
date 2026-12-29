@@ -74,10 +74,8 @@ class Brain {
     List<String> readEvents() {
         var all = loadLines(eventsPath)
         var kept = listOf<String>()
-        var sep = tab()
         for (var e in all) {
-            // o comando e o que vem depois do ultimo TAB: um recorte so por linha
-            if (!privateLine(e.substring(e.lastIndexOf(sep) + 1, e.length()))) {
+            if (!privateEvent(e)) {
                 kept.add(e)
             }
         }
@@ -175,23 +173,13 @@ class Brain {
         return out
     }
 
-    // Enter: o comando foi enviado; o codigo de saida chega no proximo prompt.
+    // Enter: o comando foi enviado; o codigo de saida chega no proximo prompt. Quem chama ja passou a
+    // linha pelo filtro: com segredo (ou começando com espaço) vem "", que não ensina o modelo nem vai
+    // para o events.
     commandSent(String line, String feats) {
-        // linha com segredo (ou começando com espaço) não ensina o modelo nem vai para o events
         pendingCmd = trimmed(line)
-        if (privateLine(line)) {
-            pendingCmd = ""
-        }
         pendingFeats = feats
         outputTail = ""
-    }
-
-    // Saida do comando que esta rodando (so o fim, em minusculas, para achar "permission denied").
-    noteOutput(String chunk) {
-        outputTail = outputTail + chunk.toLowerCase()
-        if (outputTail.length() > 2000) {
-            outputTail = outputTail.substring(vtCut(outputTail, outputTail.length() - 2000), outputTail.length())
-        }
     }
 
     // Prompt novo: aprende com o comando que acabou (aprendizado continuo, local).

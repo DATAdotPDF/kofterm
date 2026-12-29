@@ -267,8 +267,10 @@ class SecretPrograms {
     static String ZIP = " 7z 7za 7zr 7zz rar unrar "
     static String SHELL = " sh bash dash zsh ksh su "
     // programas que rodam outro, detalhados em runnerValues
-    static String RUN = " sudo doas ssh env timeout nice ionice watch xargs time stdbuf proxychains proxychains4 exec nohup command eval setsid "
+    static String RUN = " sudo doas ssh env timeout nice ionice watch xargs time stdbuf proxychains proxychains4 exec nohup command eval setsid flock strace torsocks torify pkexec systemd-run "
     // palavras do shell que vem antes de um comando
+    // opcoes longas do docker run que nao usam a palavra seguinte
+    static String FLAGS = " --rm --init --detach --interactive --tty --privileged --read-only --publish-all --quiet --no-healthcheck --oom-kill-disable --disable-content-trust --sig-proxy --no-deps --service-ports --no-TTY --build --use-aliases --quiet-pull --remove-orphans --replace --rmi --env-host --http-proxy --no-hosts --help "
     static String BEFORE = " if then elif else while until do ! { "
 }
 
@@ -439,6 +441,9 @@ Boolean secretCommands(String s, Int depth) {
         return false
     }
     var words = listOf<String>()
+    // as mesmas palavras sem os redirecionamentos: em `>log mysql`, o programa e o mysql
+    var bare = listOf<String>()
+    var target = false // a proxima palavra e o arquivo de um < ou >
     var cur = ""
     var open = false // ha uma palavra comecada, mesmo vazia ("")
     var start = 0
@@ -458,6 +463,10 @@ Boolean secretCommands(String s, Int depth) {
             if (s.charAt(i) as Int == 10) {
                 // a linha continua: vale um espaco
                 words.add(cur)
+                if (!target) {
+                    bare.add(cur)
+                }
+                target = false
                 cur = ""
                 open = false
                 start = i + 1
@@ -477,6 +486,11 @@ Boolean secretCommands(String s, Int depth) {
             if (open || i > start) {
                 cur = cur + s.substring(start, i)
                 words.add(cur)
+                // o numero de 2>log tambem faz parte do redirecionamento
+                if (!target && !((c == 60 || c == 62) && anonDigits(cur))) {
+                    bare.add(cur)
+                }
+                target = false
                 // $(comando) entre aspas
                 var sub = cur.indexOf("$(")
                 if (sub >= 0 && secretCommands(cur.substring(sub + 2, cur.length()), depth + 1)) {
@@ -491,15 +505,21 @@ Boolean secretCommands(String s, Int depth) {
             open = false
             start = i + 1
             // < e > so separam palavras, e o & de 2>&1 e de &> faz parte deles
+            if (c == 60 || c == 62) {
+                target = true
+            }
             var same = c == 32 || c == 9 || c == 60 || c == 62
             if (c == 38) {
                 same = (i > 0 && s.charAt(i - 1) as Int == 62) || (i + 1 < n && s.charAt(i + 1) as Int == 62)
             }
             if (!same) {
-                if (secretCommand(words, depth)) {
+                if (secretCommand(words, 0, words.size, depth) ||
+                    (bare.size != words.size && secretCommand(bare, 0, bare.size, depth))) {
                     return true
                 }
                 words = listOf<String>()
+                bare = listOf<String>()
+                target = false
             }
         }
         i = i + 1
@@ -543,58 +563,105 @@ String runnerValues(String name) {
     if (name == "exec") {
         return " -a "
     }
+    if (name == "flock") {
+        return " -w -E --timeout --wait --conflict-exit-code "
+    }
+    if (name == "strace") {
+        return " -a -b -e -E -I -o -O -p -P -s -S -u -U -X "
+    }
+    if (name == "torsocks") {
+        return " -a -P -p -u --address --port --user --pass "
+    }
+    if (name == "pkexec") {
+        return " --user "
+    }
+    if (name == "systemd-run") {
+        return " -u -p -E -H -M --unit --property --setenv --host --machine --uid --gid --nice --slice --description --working-directory --on-active --on-calendar "
+    }
     return " "
 }
 
-// As palavras de um comando so, ja sem aspas. Acha o programa que roda de verdade, passando por
-// VAR=x, sudo, env, ssh e parecidos, e olha as opcoes dele.
-Boolean secretCommand(List<String> w, Int depth) {
+// A opcao `t` usa a palavra seguinte? Em -nu root, varias letras juntas, vale a ultima; em -uroot o
+// valor ja veio colado.
+Boolean takesNext(String t, String values) {
+    if (t.startsWith("--") || t.length() == 2) {
+        return values.contains(" " + t + " ")
+    }
+    var i = 1
+    while (i < t.length()) {
+        if (values.contains(" -" + anonAt(t, i) + " ")) {
+            return i == t.length() - 1
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// As palavras de um comando so, de `from` ate antes de `to`, ja sem aspas. Acha o programa que roda
+// de verdade, passando por VAR=x, sudo, env, ssh e parecidos, e olha as opcoes dele.
+Boolean secretCommand(List<String> w, Int from, Int to, Int depth) {
     // um comando sem opcao nenhuma so interessa se vier inteiro entre aspas
-    if (w.size == 0 || (w.size == 1 && !w.get(0).contains(" "))) {
+    if (to <= from || (to == from + 1 && !w.get(from).contains(" "))) {
         return false
     }
     var values = " "
+    var flags = "" // no docker run: as opcoes longas sem valor; qualquer outra usa a palavra seguinte
     var skip = 0 // palavras que nao sao o comando: o servidor do ssh, o tempo do timeout
     var docker = false
-    var i = 0
-    while (i < w.size) {
+    var i = from
+    while (i < to) {
         var t = w.get(i)
         if (t.startsWith("-")) {
-            if (values.contains(" " + t + " ")) {
+            if (takesNext(t, values) || (flags.length() > 0 && t.startsWith("--") && !t.contains("=") && !flags.contains(" " + t + " "))) {
                 i = i + 1
             }
         } else if (skip > 0) {
             skip = skip - 1
+            flags = ""
         } else if (docker) {
             // docker exec [opcoes] container comando
             if (t == "exec") {
                 docker = false
                 skip = 1
                 values = " -e -u -w --env --user --workdir --env-file --index "
+            } else if (t == "run") {
+                // docker run [opcoes] imagem comando
+                docker = false
+                skip = 1
+                values = " -a -c -e -h -l -m -p -u -v -w "
+                flags = SecretPrograms.FLAGS
             } else if (t != "compose" && t != "container") {
                 return false
             }
         } else if (t.contains(" ")) {
-            // o comando inteiro entre aspas: ssh servidor "mysql -pSENHA"
-            return secretCommands(t, depth + 1)
-        } else if (!SecretPrograms.BEFORE.contains(" " + t + " ") && (t.indexOf("=") <= 0 || anonBefore(t, "=").contains("/"))) {
+            // o comando inteiro entre aspas: ssh servidor "mysql -pSENHA". Em MSG="a b" comando, ele
+            // vem depois
+            if (secretCommands(t, depth + 1)) {
+                return true
+            }
+            if (!anonAssign(t)) {
+                return false
+            }
+        } else if (!SecretPrograms.BEFORE.contains(" " + t + " ") && !anonAssign(t)) {
             var name = t.substring(t.lastIndexOf("/") + 1, t.length())
             var run = runnerValues(name)
             if (name == "docker" || name == "podman" || name == "docker-compose") {
                 docker = true
-                values = " -H -c -f -p --host --context --config --file --project-name "
+                values = " -H -c -f -p --host --context --config --file --project-name --project-directory --profile --env-file "
             } else if (name == "kubectl") {
                 // kubectl exec pod -- comando
-                while (i < w.size && w.get(i) != "--") {
+                while (i < to && w.get(i) != "--") {
                     i = i + 1
                 }
+            } else if (name == "find") {
+                return secretFind(w, i + 1, to, depth)
             } else if (run.length() > 0) {
                 values = run
-                if (name == "ssh" || name == "timeout") {
+                if (name == "ssh" || name == "timeout" || name == "flock") {
                     skip = 1
                 }
             } else {
-                return secretOptions(" " + name + " ", w, i + 1, depth)
+                return secretOptions(" " + name + " ", w, i + 1, to, depth)
             }
         }
         i = i + 1
@@ -602,8 +669,33 @@ Boolean secretCommand(List<String> w, Int depth) {
     return false
 }
 
-// As opcoes do programa `name` (com um espaco de cada lado), a partir da palavra `from`.
-Boolean secretOptions(String name, List<String> w, Int from, Int depth) {
+// VAR=valor: o que vem antes do comando.
+Boolean anonAssign(String t) {
+    var name = anonBefore(t, "=")
+    return name.length() > 0 && name.length() < t.length() && !name.contains("/") && !name.contains(" ")
+}
+
+// find ... -exec comando ; : cada comando vai ate o seu ; ou +.
+Boolean secretFind(List<String> w, Int from, Int to, Int depth) {
+    var i = from
+    while (i < to) {
+        var t = w.get(i)
+        i = i + 1
+        if (t == "-exec" || t == "-execdir" || t == "-ok" || t == "-okdir") {
+            var start = i
+            while (i < to && w.get(i) != ";" && w.get(i) != "+") {
+                i = i + 1
+            }
+            if (secretCommand(w, start, i, depth)) {
+                return true
+            }
+        }
+    }
+    return false
+}
+
+// As opcoes do programa `name` (com um espaco de cada lado), de `from` ate antes de `to`.
+Boolean secretOptions(String name, List<String> w, Int from, Int to, Int depth) {
     var db = SecretPrograms.DB.contains(name)
     var zip = SecretPrograms.ZIP.contains(name)
     var shell = SecretPrograms.SHELL.contains(name)
@@ -612,10 +704,10 @@ Boolean secretOptions(String name, List<String> w, Int from, Int depth) {
         return false
     }
     var i = from
-    while (i < w.size) {
+    while (i < to) {
         var t = w.get(i)
         var next = ""
-        if (i + 1 < w.size) {
+        if (i + 1 < to) {
             next = w.get(i + 1)
         }
         // -p sozinho pede a senha na tela, e o -p- do unrar diz que nao ha senha
@@ -658,7 +750,7 @@ String curlLogin(String t, String next) {
             return next
         }
         // opcoes sem valor; qualquer outra letra fica com o resto da palavra
-        if (!anonUnitIn(t, i, "0123456789#:afgGiIjJklLMnNOpqRsSvZ")) {
+        if (!anonUnitIn(t, i, "0123456789#:aBfgGiIjJklLMnNOpqRsSvZ")) {
             return ""
         }
         i = i + 1
@@ -676,6 +768,17 @@ Boolean hasLogin(String v) {
 // convenção do Bash, HISTCONTROL=ignorespace) ou tem cara de segredo.
 Boolean privateLine(String line) {
     return line.startsWith(" ") || secretLine(line, false)
+}
+
+// Linha do arquivo events: codigo <TAB> pasta <TAB> comando. O comando pode ter outros TABs; numa
+// linha estragada, sem os dois primeiros, vale o que houver.
+Boolean privateEvent(String e) {
+    var at = e.indexOf("\t")
+    var second = e.indexOf("\t", at + 1)
+    if (second >= 0) {
+        at = second
+    }
+    return privateLine(e.substring(at + 1, e.length()))
 }
 
 // Separa a linha em palavras, mantendo juntos os trechos entre aspas. Cada palavra e um recorte so;
@@ -798,10 +901,6 @@ String anonBefore(String s, String sep) {
         return s
     }
     return s.substring(0, i)
-}
-
-Boolean anonCharIn(String c, String set) {
-    return set.contains(c)
 }
 
 Boolean anonDigits(String s) {
@@ -977,6 +1076,15 @@ List<String> gluedSecrets() {
         "curl -u 'ana:s3 nha' x.com", "curl -u'ana:s3nha' x.com", "curl \"-uana:s3nha\" x.com", "curl --user='ana:s3nha' x.com",
         "curl -sSu ana:s3nha x.com", "curl -sSuana:s3nha x.com", "curl -U ana:s3nha x.com", "curl --proxy-user ana:s3nha x.com",
         "sudo curl -uana:s3nha x.com", "/usr/bin/curl -uana:s3nha x.com", "ls | curl -T- -uana:s3nha x.com",
+        "MSG=\"a b\" mysql -pS3nha", "A=1 MSG='a b' sudo mysql -pS3nha", "ssh lab \"A=1 mysql -pS3nha\"", "sudo -nu root mysql -pS3nha",
+        "sudo -Hu root mysql -pS3nha", "ssh -tp 22 ana@lab mysql -pS3nha", "docker exec -itu root loja mysql -pS3nha",
+        "docker run --rm mysql:8 mysql -h db -uroot -pS3nha", "docker run -it --network loja --rm mysql mysql -pS3nha",
+        "docker run -e A=1 --name x mysql:8 sh -c 'mysql -pS3nha'", "docker compose run --rm db mysql -pS3nha",
+        "docker compose -f a.yml run db mysql -pS3nha", ">log mysql -pS3nha", "2>log mysql -pS3nha", "> log sudo mysql -pS3nha",
+        "<a.sql mysql -pS3nha", "flock /tmp/x mysql -pS3nha", "flock -w 5 /tmp/x -c 'mysql -pS3nha'", "strace -f -o x mysql -pS3nha",
+        "torsocks curl -uana:s3nha x.com", "torify curl -uana:s3nha x.com", "pkexec mysql -pS3nha", "pkexec --user ana mysql -pS3nha",
+        "systemd-run --unit x -t mysql -pS3nha", "find . -name '*.7z' -exec 7z x -pS3nha {} \\;",
+        "find . -exec ls {} + -exec mysql -pS3nha ';'", "curl -Bu ana:s3nha x",
         "cp /tmp/a\ta8f5f167f44f4964e6c998de", "cat /tmp/a\thttps://x.com\thttps://ana:s3nha@x.com")
 }
 
@@ -999,10 +1107,20 @@ test "opcoes parecidas, sem senha, continuam no historico" {
             "curl -u ana https://x.com", "curl --user ana https://x.com", "curl --user=ana https://x.com", "curl -ou.txt https://x.com",
             "curl -sSu ana https://x.com", "curl -uana: https://x.com", "curl -H 'X-Hub: 1' x.com", "sudo mysql -u root -p", "sudo mysql -p loja",
             "sudo mysql -p<a.sql", "mysqldump -u root -p loja > a.sql", "sudo mysql -u root -P3306 -p", "docker run --user=1000:1000 x",
-            "docker exec -it mysql ls -pX", "apt install mysql-server -y", "sudo -u mysql ls -p", "7z x -p a.7z", "unrar x -p- a.rar",
+            "docker exec -it mysql ls -pX", "docker run -p 3306:3306 --name mysql mysql:8", "docker run -d --name mysql -p3306:3306 mysql:8 --port=1",
+            "docker run --rm -v a:/b mysql:8 ls -pX", "docker compose run --rm mysql ls -pX", "MSG=\"a b\" mysql -p", "MSG='mysql -p' ls",
+            "sudo -nu mysql ls -pX", "sudo -umysql ls -pX", "ssh -tp 22 mysql -p2222", "flock mysql ls -pX",
+            "find mysql -print", "find . -exec mysql -p {} \\; -print", "find . -exec 7z t {} + -print0", "curl -Bu ana https://x.com", "apt install mysql-server -y", "sudo -u mysql ls -p", "7z x -p a.7z", "unrar x -p- a.rar",
             "tar -pxf a.tar", "rsync -pr a lab:b", "echo mysql; ls -pq", "grep -u 'a' x:y", "ps -u ana", "sort -u a|grep b:c", "git push -u origin main:main")) {
         assert(showIf(privateLine(l), l), "comum")
     }
+}
+
+test "comando com TAB no arquivo events" {
+    assert(privateEvent("1\tgit,home\tcurl -u\tana:s3nha x.com"), "TAB dentro do comando")
+    assert(privateEvent("0\t\tmysql -pS3nha") && privateEvent("0\t\t ls"), "sem pasta conhecida")
+    assert(privateEvent("mysql -pS3nha") && privateEvent("0\tmysql -pS3nha"), "linha estragada")
+    assert(!privateEvent("0\tgit,home\tls\t-la") && !privateEvent("") && !privateEvent("0\t"), "comum")
 }
 
 test "as palavras sao recortes da linha" {
