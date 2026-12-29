@@ -41,6 +41,7 @@ class Vt {
     Int top = 0
     Int bottom = 23
     Boolean autowrap = true
+    Boolean wantsPaste = false // o programa pediu o texto colado entre marcadores
     Boolean cursorVisible = true
     // Duas tabelas de letras: ESC ( escolhe a G0, ESC ) a G1; SO (14) passa para a G1 e SI (15)
     // volta para a G0. No tmux e no screen os programas desenham linhas pela G1.
@@ -1075,6 +1076,9 @@ class Vt {
                     flag = "h"
                 }
                 toHost = toHost + esc() + "[?" + m + flag
+                if (m == 2004) {
+                    wantsPaste = on
+                }
             }
             i = i + 1
         }

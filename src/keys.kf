@@ -53,6 +53,14 @@ class KeyDecoder {
         for (var b in bytes) {
             all.add(b)
         }
+        if (pasting && bytes.size == 1 && bytes.get(0) == 3) {
+            pasting = false // o fim do texto colado nunca chegou: o Ctrl+C destrava
+            pasteBreaks = 0
+            pending = listOf<Int>()
+            var stop = listOf<Key>()
+            stop.add(Key(K.CTRL_C, 0))
+            return stop
+        }
         pending = listOf<Int>()
         var out = listOf<Key>()
         var i = 0

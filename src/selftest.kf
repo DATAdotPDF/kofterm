@@ -511,6 +511,33 @@ Int runSelftest() {
     s.settle(600)
     s.send("abc\u0003echo VIVO_$((40+11))\r")
     rep.check(s.expect("VIVO_51", 5000), "digitado junto com o Ctrl+C", "a primeira letra se perdeu")
+    // 8e. texto colado espera o Enter da pessoa, e depois roda uma linha por vez
+    s.settle(600)
+    s.send("\u001b[200~echo COLA_$((40+12))\necho COLB_$((40+13))\n\u001b[201~")
+    var early = s.expect("COLA_52", 800)
+    s.send("\r")
+    rep.check(!early && s.expect("COLA_52", 5000) && s.expect("COLB_53", 5000), "texto colado espera o Enter", "rodou antes, ou faltou uma linha")
+    // 8f. senha pedida por uma linha colada: vai para o programa, nunca para o historico
+    s.settle(600)
+    s.send("\u001b[200~true\nread -s P; echo SENHA_$((${#P}+40))\u001b[201~\r")
+    s.settle(800)
+    s.send("abacaxi\r")
+    var gotPass = s.expect("SENHA_47", 5000)
+    var leaked = false
+    for (var h in loadLines(home + "/.local/share/kofterm/history")) {
+        leaked = leaked || h.contains("abacaxi")
+    }
+    rep.check(gotPass && !leaked, "senha pedida por uma linha colada", "não chegou ao programa ou ficou no histórico")
+    // 8g. TAB num nome de arquivo com ; nao pode virar outro comando
+    s.settle(600)
+    s.send("touch \"zq;$((40+15))\"\r")
+    s.settle(600)
+    s.send("echo zq")
+    s.settle(400)
+    s.send("\t")
+    s.settle(300)
+    s.send("\r")
+    rep.check(s.expect("zq;55", 5000), "TAB num nome de arquivo com ;", "o nome virou um comando")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")

@@ -141,8 +141,7 @@ main() {
     var latePath = lateFlag(dir, token)
     var lateMarked = false
     var late = listOf<Int>()
-    // o que foi digitado sem Enter enquanto um comando comum rodava: vai para a linha no prompt
-    var ahead = listOf<Int>()
+    var promptEcho = false // no ultimo prompt, o terminal mostrava o que se digita?
     var escWait = malloc(16L) // 30 ms
     buffer.poke64(escWait, 0L)
     buffer.poke64(escWait + 8L, 30000000L)
@@ -236,10 +235,13 @@ main() {
                             } else if (r == Feed.MARK && scanner.asksLate()) {
                                 session.sendByte(30)
                                 holdKeys = true
-                                ahead = listOf<Int>() // o gancho devolve tudo o que sobrou
+                                session.ahead = listOf<Int>() // o gancho devolve tudo o que sobrou
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.bringsLate()) {
                                 scanner.addLate(late)
+                                i = i + 1L
+                            } else if (r == Feed.MARK && scanner.asksMore()) {
+                                session.onMore()
                                 i = i + 1L
                             } else if (r == Feed.MARK) {
                                 session.brain.outputTail = ringToString(tail, tailSize, tailPos, tailLen).toLowerCase()
@@ -247,18 +249,32 @@ main() {
                                 tailLen = 0L
                                 session.onPrompt(scanner.status(), bytesToString(scanner.cwdBytes()), scanner.euid() == 0)
                                 holdKeys = false
-                                session.releaseHeld()
+                                promptEcho = ttyEchoes(child.master) && !ttyIsRaw(child.master)
                                 if (lateMarked) {
                                     unlink(latePath)
                                     lateMarked = false
                                 }
-                                if (late.size > 0) {
-                                    session.onKeys(KeyDecoder().decode(late))
-                                    late = listOf<Int>()
+                                if (session.lateSecret) {
+                                    session.lateSecret = false
+                                    late = listOf<Int>() // resto de uma senha: nao vai para a tela
                                 }
-                                if (ahead.size > 0 && ttyDropPartial(child.master)) {
-                                    session.onKeys(KeyDecoder().decode(ahead))
-                                    ahead = listOf<Int>()
+                                if (!session.runNext()) {
+                                    session.releaseHeld()
+                                    session.typedOut = false
+                                    if (late.size > 0) {
+                                        var again = late
+                                        late = listOf<Int>()
+                                        session.onKeys(KeyDecoder().decode(again))
+                                    }
+                                    if (session.ahead.size > 0 && session.editing && ttyDropPartial(child.master)) {
+                                        var again = session.ahead
+                                        session.ahead = listOf<Int>()
+                                        session.onKeys(KeyDecoder().decode(again))
+                                    }
+                                    if (session.typedOut) {
+                                        saveFile(latePath, "")
+                                        lateMarked = true
+                                    }
                                 }
                                 i = i + 1L
                             } else {
@@ -274,7 +290,7 @@ main() {
                         // terminal de fora fechou: avisa o bash como um terminal faria
                         kill(child.pid, Sys.SIGHUP)
                         running = false
-                    } else if (session.editing) {
+                    } else if (session.editing && !takenOver(session, child.master, promptEcho)) {
                         // ESC no fim da leitura: uma seta cortada ao meio (SSH) ou a tecla Esc
                         buffer.poke32(fds + 4L, Sys.POLLIN)
                         if (buffer.peek8(buf + n - 1L) == 27 && n < Loop.CHUNK && ppoll(fds, 1L, escWait, 0L) > 0) {
@@ -285,22 +301,28 @@ main() {
                         }
                         session.onKeys(keys.decode(toList(buf, n)))
                         work = work + 4 + ((n / 16L) as Int)
+                        if (session.typedOut && !lateMarked) {
+                            saveFile(latePath, "") // veio texto depois do Enter: o gancho confere a sobra
+                            lateMarked = true
+                        }
                         // texto colado chega em pedacos: desenha quando nao ha mais nada esperando
                         buffer.poke32(fds + 4L, Sys.POLLIN)
                         if (ppoll(fds, 1L, noWait, 0L) <= 0) {
                             session.flushRender()
                         }
                     } else {
-                        if (!lateMarked && ttyIsRaw(child.master)) {
+                        if (!lateMarked) {
                             saveFile(latePath, "")
                             lateMarked = true
                         }
-                        if (ttyIsRaw(child.master) || !ttyEchoes(child.master)) {
-                            ahead = listOf<Int>() // tecla de um programa como o vim, ou uma senha
+                        var raw = ttyIsRaw(child.master)
+                        if (keys.pasting || !raw && !session.vt.wantsPaste && hasPaste(buf, n)) {
+                            // colado logo depois de um Enter: os marcadores nao vao para o programa
+                            session.onKeys(keys.decode(toList(buf, n)))
                         } else {
-                            addAhead(ahead, buf, n)
+                            session.noteTyped(buf, n, raw, ttyEchoes(child.master))
+                            writeAll(child.master, buf, n)
                         }
-                        writeAll(child.master, buf, n)
                     }
                 }
                 if (running && buffer.peek8(fds + 22L) != 0) {
@@ -345,17 +367,25 @@ main() {
     process.exit(exitCode)
 }
 
-// Guarda a linha que esta sendo digitada para um comando que roda. Enter, Ctrl+C, Ctrl+D, Ctrl+U,
-// Ctrl+Z e Ctrl+Barra a entregam ou apagam.
-addAhead(List<Int> ahead, Long buf, Long n) {
+// O KofTerm acha que o bash esta no prompt, mas um programa ja le o teclado (uma senha, o vim)? O
+// bash sem readline nunca desliga o eco. As teclas vao para o programa, e nada fica no historico.
+Boolean takenOver(Session session, Int master, Boolean promptEcho) {
+    if (!promptEcho || ttyEchoes(master) && !ttyIsRaw(master)) {
+        return false
+    }
+    session.giveUp()
+    return true
+}
+
+// Ha um comeco de texto colado (ESC [ 200 ~) no bloco lido?
+Boolean hasPaste(Long buf, Long n) {
     var i = 0L
-    while (i < n) {
-        var b = buffer.peek8(buf + i)
-        if (b == 13 || b == 10 || b == 3 || b == 4 || b == 21 || b == 26 || b == 28) {
-            ahead.clear()
-        } else if (ahead.size < 4000) {
-            ahead.add(b)
+    while (i + 5L < n) {
+        if (buffer.peek8(buf + i) == 27 && buffer.peek8(buf + i + 1L) == 91 && buffer.peek8(buf + i + 2L) == 50 &&
+            buffer.peek8(buf + i + 3L) == 48 && buffer.peek8(buf + i + 4L) == 48 && buffer.peek8(buf + i + 5L) == 126) {
+            return true
         }
         i = i + 1L
     }
+    return false
 }

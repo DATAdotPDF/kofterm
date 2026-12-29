@@ -130,7 +130,7 @@ Boolean canCheck(String path) {
         return false
     }
     var buf = malloc(1L)
-    var ok = lseek(fd, 0L, Sys.SEEK_END) >= 0L && lseek(fd, 0L, Sys.SEEK_SET) == 0L && read(fd, buf, 1L) >= 0L
+    var ok = lseek(fd, 0L, Sys.SEEK_END) > 0L && lseek(fd, 0L, Sys.SEEK_SET) == 0L && read(fd, buf, 1L) >= 0L
     free(buf)
     close(fd)
     return ok
@@ -146,7 +146,7 @@ Int runCheck(List<String> args) {
         var path = args.get(i)
         files = files + 1
         if (!canCheck(path)) {
-            println(path + ": nao consegui ler (precisa ser um arquivo comum, com permissao de leitura)")
+            println(path + ": nao consegui ler (precisa ser um arquivo comum, com permissao de leitura e que nao esteja vazio)")
             bad = bad + 1
         }
         var n = 0
@@ -185,7 +185,7 @@ Int runInstall() {
         mkdir(dir + "/" + sub, Sys.MODE_755)
     }
     var copied = 0
-    var failed = 0
+    var failed = ""
     for (var sub in listOf("index", "corpus", "recipes", "datasets/contrib")) {
         for (var f in listFiles(root + "/" + sub, "")) {
             var name = f.substring(f.lastIndexOf("/") + 1, f.length())
@@ -193,14 +193,10 @@ Int runInstall() {
                 if (copyFile(f, dir + "/" + sub + "/" + name, 420)) {
                     copied = copied + 1
                 } else {
-                    failed = failed + 1
+                    failed = f
                 }
             }
         }
-    }
-    if (failed > 0) {
-        println("kofterm: " + failed + " arquivo(s) de indice e corpus nao foram copiados para " + dir + ". Confira o espaco em disco e instale de novo.")
-        return 1
     }
     mkdir(home + "/.local", Sys.MODE_755)
     mkdir(home + "/.local/bin", Sys.MODE_755)
@@ -214,7 +210,13 @@ Int runInstall() {
     if (access(root + "/.git", 0) == 0) {
         origin = "git " + absolutePath(root)
     }
-    saveFile(dir + "/origem", origin + "\n")
+    if (failed.length() > 0) {
+        println("kofterm: o programa foi instalado, mas nao consegui copiar " + failed + ". Confira se o arquivo existe, a permissao e o espaco em disco, e instale de novo.")
+        return 1
+    }
+    if (!saveFile(dir + "/origem", origin + "\n")) {
+        println("kofterm: aviso: nao consegui gravar " + dir + "/origem. O `kofterm update` nao vai saber de onde veio esta instalacao.")
+    }
     println("KofTerm " + Version.NUMBER + " instalado:")
     println("  programa: " + dir + "/kofterm (" + copied + " arquivos de indice e corpus)")
     println("  comando:  " + home + "/.local/bin/kofterm")
@@ -240,6 +242,8 @@ Int runUninstall(List<String> args) {
     var home = getenv("HOME")
     unlink(home + "/.local/bin/kofterm")
     unlink(dir + "/kofterm")
+    unlink(dir + "/kofterm.parte") // restos de uma instalacao interrompida
+    unlink(dir + "/kofterm.new")
     unlink(dir + "/bashrc") // ate a 0.9.1; agora cada janela tem os seus
     unlink(dir + "/bashrc-login")
     for (var f in listFiles(dir, "")) {

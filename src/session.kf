@@ -435,6 +435,9 @@ class Session {
     // O bash acabou de imprimir o prompt; o cursor do emulador esta onde a linha comeca.
     onPrompt(Int status, String dir, Boolean root) {
         lastStatus = status
+        more = false
+        sentLines = false
+        vt.wantsPaste = false
         cwd = dir
         recipes.asRoot = root
         brain.asRoot = root
@@ -510,7 +513,7 @@ class Session {
                 } else {
                     ghost = tr("  diga o que quer fazer, ex.: instalar o htop", "  say what you want to do, e.g. install htop")
                 }
-            } else if (ed.atEnd() && !ed.line.contains("\n")) {
+            } else if (ed.atEnd() && !more && !ed.line.contains("\n")) {
                 ghost = brain.suggest(ed.line, cwd, feats)
             }
             if (notice.length() > 0 && !panelVisible()) {
@@ -665,7 +668,7 @@ class Session {
     // ---------- modo humanizado (receitas) ----------
 
     Boolean recipeMode() {
-        return !searching && ed.line.startsWith("?")
+        return !searching && !more && ed.line.startsWith("?")
     }
 
     // ---------- Ctrl+R, TAB TAB e saida antiga ----------
@@ -1283,16 +1286,17 @@ class Session {
     // na mesma posicao em que ela estava desenhada.
     submit() {
         var line = ed.line
-        // texto colado pode ter varias linhas: o limite do Linux e de cada uma
+        // texto colado pode ter varias linhas: o limite do Linux e de cada uma. Um segredo em uma
+        // delas, ou um espaco no comeco da primeira, deixa todas fora do historico
         var lines = splitOn(line, "\n")
         var size = 0
-        var secret = false
+        var secret = line.startsWith(" ")
         for (var l in lines) {
             var n = lineBytes(l)
             if (n > size) {
                 size = n
             }
-            secret = secret || privateLine(l)
+            secret = secret || secretLine(l, false)
         }
         if (size > MAX_LINE) {
             ed.end()
@@ -1303,21 +1307,111 @@ class Session {
         }
         editing = false
         ed.clear()
+        sentLines = false
+        queue = lines
+        queuePos = 0
+        queueSecret = secret
+        runNext()
+    }
+
+    // As linhas coladas vao uma por vez, cada uma quando o bash pede (PS1 ou PS2). Todas de uma vez,
+    // um `read` ou o sudo do meio comeria a linha seguinte, e o KofTerm nao saberia quem le o teclado.
+    List<String> queue = listOf<String>()
+    Int queuePos = 0
+    Boolean queueSecret = false
+    Boolean more = false // o bash espera a continuacao de um comando (PS2)
+
+    // Manda a proxima linha da fila; false se nao ha nenhuma.
+    Boolean runNext() {
+        if (queuePos >= queue.size) {
+            return false
+        }
+        var line = queue.get(queuePos)
+        queuePos = queuePos + 1
+        editing = false
         // senha, token ou linha começando com espaço: vai para o bash, mas não fica gravada
-        for (var l in lines) {
-            if (!secret && hist.add(l)) {
-                appendLine(histPath, l)
+        if (!more) {
+            if (!queueSecret && !privateLine(line) && hist.add(line)) {
+                appendLine(histPath, line)
+            }
+            if (queueSecret) {
+                brain.commandSent("", feats)
+            } else {
+                brain.commandSent(line, feats)
             }
         }
         hist.resetBrowse()
-        if (lines.size == 1) {
-            brain.commandSent(line, feats)
-        } else {
-            brain.commandSent("", feats) // um codigo de saida so nao ensina varias linhas
-        }
         render()
         syncPaste()
-        sendText(line.replace("\n", "\r") + "\r")
+        sendText(line + "\r")
+        return true
+    }
+
+    // Outro programa tomou o teclado: a linha pela metade sai do editor sem ir para o historico.
+    giveUp() {
+        var line = ed.line
+        if (tab.open) {
+            closeTab()
+        }
+        editing = false
+        ed.clear()
+        render()
+        syncPaste()
+        if (line.length() > 0) {
+            sendText(line.replace("\n", "\r"))
+        }
+    }
+
+    dropQueue() {
+        queue = listOf<String>()
+        queuePos = 0
+    }
+
+    // O bash imprimiu o PS2: a proxima linha colada, ou o editor para a pessoa continuar.
+    onMore() {
+        more = true
+        if (runNext() || sentLines) {
+            return // com linhas digitadas antes da hora, o bash ja tem o que ler
+        }
+        editing = true
+        searching = false
+        picking = false
+        ed.clear()
+        startRow = vt.cy
+        startCol = vt.cx
+    }
+
+    // O que foi digitado enquanto um comando rodava. `ahead` e a linha ainda sem Enter; so serve para
+    // o que chega depois que o gancho do prompt ja olhou o terminal (veja shellRc).
+    List<Int> ahead = listOf<Int>()
+    Boolean sentLines = false
+    Boolean typedOut = false
+    Boolean lateSecret = false // digitado sem eco e sem Enter: resto de uma senha
+
+    noteTyped(Long buf, Long n, Boolean raw, Boolean echo) {
+        typedOut = true
+        if (raw || !echo) {
+            ahead = listOf<Int>()
+        }
+        var i = 0L
+        while (i < n) {
+            var b = buffer.peek8(buf + i)
+            if (b == 13 || b == 10 || b == 3 || b == 4 || b == 21 || b == 26 || b == 28) {
+                ahead = listOf<Int>()
+                lateSecret = false
+                if (b == 13 || b == 10) {
+                    sentLines = true
+                }
+                if (!raw && (b == 3 || b == 26 || b == 28)) {
+                    dropQueue() // Ctrl+C, Ctrl+Z: o resto do que foi colado nao roda
+                }
+            } else if (!raw && !echo) {
+                lateSecret = true
+            } else if (!raw && ahead.size < 4000) {
+                ahead.add(b)
+            }
+            i = i + 1L
+        }
     }
 
     Boolean canAccept() {
@@ -1544,6 +1638,8 @@ class Session {
                 return
             }
             ed.deleteForward()
+        } else if (kind == K.CTRL_L && more) {
+            return // um Enter aqui entraria no comando
         } else if (kind == K.CTRL_L) {
             // limpa a tela e pede um prompt novo com uma linha vazia (nao muda o $?).
             // O rascunho volta quando o prompt chegar.
@@ -1629,9 +1725,22 @@ class Session {
 
     // Fora do prompt (ou depois de um Enter no meio de um colar): a tecla vira bytes de novo.
     forwardKey(Key k) {
+        typedOut = true
         if (k.kind == K.CHAR) {
-            sendText(codepointToString(k.code))
-        } else if (k.kind == K.ENTER) {
+            var p = strdup(codepointToString(k.code))
+            noteTyped(p, strlen(p), ttyIsRaw(master), ttyEchoes(master))
+            writeAll(master, p, strlen(p))
+            free(p)
+            return
+        }
+        ahead = listOf<Int>()
+        if (k.kind == K.ENTER) {
+            sentLines = true
+        }
+        if (k.kind == K.CTRL_C) {
+            dropQueue()
+        }
+        if (k.kind == K.ENTER) {
             sendText("\r")
         } else if (k.kind == K.TAB) {
             sendByte(9)

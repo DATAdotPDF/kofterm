@@ -13,17 +13,22 @@ String dataDir() {
     return dir
 }
 
+// O arquivo antigo so sai do lugar depois que o novo esta completo.
 Boolean saveFile(String path, String content) {
-    var fd = open(path, Sys.O_WRITE_TRUNC, Sys.MODE_600)
+    var part = path + ".parte"
+    var fd = open(part, Sys.O_WRITE_TRUNC, Sys.MODE_600)
     if (fd < 0) {
         return false
     }
     var p = strdup(content)
     var ok = writeAll(fd, p, strlen(p))
     free(p)
-    close(fd)
-    chmod(path, Sys.MODE_600)
-    return ok
+    chmod(part, Sys.MODE_600)
+    if (close(fd) != 0 || !ok || rename(part, path) != 0) {
+        unlink(part)
+        return false
+    }
+    return true
 }
 
 // Grava uma linha por vez: juntar tudo numa String so gasta memoria ao quadrado do tamanho (163 MB
@@ -375,7 +380,9 @@ List<String> commandArgs() {
 // continua a mesma (a tela mostra "sudo -i").
 //
 // O PROMPT_COMMAND da pessoa fica numa linha so dele: juntar com ; dava erro de sintaxe quando ele
-// terminava em espaco, & ou comentario, e o KofTerm deixava de ver o prompt.
+// terminava em espaco, & ou comentario, e o KofTerm deixava de ver o prompt. A linha vazia depois
+// dele protege de uma barra invertida no fim. Ele recebe o $? do comando da pessoa: o gancho o
+// devolve, menos com `set -e` ou um trap de ERR, que tratariam isso como um erro novo.
 //
 // Antes de cada prompt, ESC ( B e SI voltam as letras normais: um programa morto no meio de um
 // desenho, ou um `cat` de binario, deixaria a linha de comando ilegivel.
@@ -384,9 +391,9 @@ List<String> commandArgs() {
 // daria um aviso ao abrir. Ele nao faz nada enquanto o ~/.bashrc carrega e volta ao normal
 // depois; se o ~/.bashrc definir um `bind` proprio, o dele fica.
 //
-// O que foi digitado no instante em que um programa como o vim fechava fica preso no terminal, sem
-// fim de linha, e se juntaria ao proximo comando (o readline trata isso; sem ele, e conosco). O
-// KofTerm cria o arquivo `lateFlag` quando manda teclas a um programa assim; com ele, o gancho
+// O que foi digitado enquanto um comando rodava, e ele nao leu, fica preso no terminal e se juntaria
+// ao proximo comando (o readline trata isso; sem ele, e conosco). O KofTerm cria o arquivo
+// `lateFlag` quando manda teclas a um programa; com ele, o gancho
 // avisa o KofTerm ("?"), le tudo ate a resposta (o byte 30) e devolve o texto em hexadecimal
 // ("="). O KofTerm o digita de novo, na linha de comando.
 String lateFlag(String dir, String token) {
@@ -444,9 +451,9 @@ String shellRc(String dir, Boolean login, String token) {
         "[ \"$(declare -f bind)\" = \"$__kofterm_bind\" ] && unset -f bind\n" +
         "unset -v __kofterm_bind\n" +
         "__kofterm_mark='" + esc + "]7770;" + token + ";$__kofterm_s;$EUID;$PWD" + bel + "'\n" +
+        "__kofterm_more='" + esc + "]7770;" + token + ";+" + bel + "'\n" +
         "__kofterm_late() {\n" +
         "  local x= c= b i LC_ALL=C\n" +
-        "  read -t 0 || return 0\n" +
         "  IFS= read -rs -t 2 -d '\u001e' -p '" + esc + "]7770;" + token + ";?" + bel + "' x\n" +
         "  for ((i = 0; i < ${#x}; i++)); do\n" +
         "    printf -v b %d \"'${x:i:1}\"; printf -v b %02x $((b & 255)); c+=$b\n" +
@@ -454,15 +461,17 @@ String shellRc(String dir, Boolean login, String token) {
         "  done\n" +
         "  [ -z \"$c\" ] || printf %s '" + esc + "]7770;" + token + ";='\"$c\"'" + bel + "' >&2\n" +
         "}\n" +
-        "__kofterm_pre() { __kofterm_s=$?; [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; printf %s '" + esc + "(B\u000f' >&2; }\n" +
+        "__kofterm_pre() { __kofterm_s=$?; [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; printf %s '" + esc + "(B\u000f' >&2\n" +
+        "  [ $__kofterm_s = 0 ] || [[ $- == *e* ]] || [ -n \"$(trap -p ERR)\" ] || return $__kofterm_s\n" +
+        "}\n" +
         "__kofterm_hook() {\n" +
         "  if [[ \"$(declare -p PROMPT_COMMAND 2>/dev/null)\" == \"declare -a\"* ]]; then\n" +
-        "    [[ \"${PROMPT_COMMAND[0]}\" == __kofterm_pre ]] || PROMPT_COMMAND=(__kofterm_pre \"${PROMPT_COMMAND[@]}\" __kofterm_prompt)\n" +
+        "    [[ \"${PROMPT_COMMAND[0]-}\" == __kofterm_pre ]] || PROMPT_COMMAND=(__kofterm_pre \"${PROMPT_COMMAND[@]}\" __kofterm_prompt)\n" +
         "  else\n" +
-        "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n__kofterm_prompt\" ;; esac\n" +
+        "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n\n__kofterm_prompt\" ;; esac\n" +
         "  fi\n" +
         "}\n" +
-        "__kofterm_prompt() { [[ \"$PS1\" == *\"$__kofterm_mark\" ]] || PS1=\"$PS1$__kofterm_mark\"; __kofterm_hook; }\n" +
+        "__kofterm_prompt() { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; __kofterm_hook; }\n" +
         "__kofterm_hook\n" +
         extra
 }

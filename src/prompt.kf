@@ -111,6 +111,12 @@ class PromptScanner {
         return i < payload.size && payload.get(i) == 61
     }
 
+    // "+": o bash espera a continuacao do comando (o PS2, no meio de um for ou de aspas abertas).
+    Boolean asksMore() {
+        var i = fieldStart(1)
+        return i < payload.size && payload.get(i) == 43
+    }
+
     // Os bytes que o marcador "=" traz.
     addLate(List<Int> out) {
         var i = fieldStart(1) + 1
