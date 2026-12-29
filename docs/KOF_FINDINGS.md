@@ -1,11 +1,11 @@
-# Achados no KOF 0.6.6 (target native x86_64)
+# Achados no KOF (target native x86_64)
 
 Problemas encontrados durante o desenvolvimento do KofTerm, com reprodução mínima e o contorno
 usado no projeto. Escrito para virar issue(s) no repositório central do KOF,
 [KofLang/Kof4j](https://github.com/KofLang/Kof4j), com todo o respeito ao trabalho da Mel Santos
 e dos contribuidores.
 
-Ambiente: KOF 0.6.6 (release oficial, SHA-256 conferido), Kali Linux x86_64, glibc 2.43,
+Ambiente dos primeiros achados: KOF 0.6.6 (release oficial, SHA-256 conferido), Kali Linux x86_64, glibc 2.43,
 `kof build --target native`.
 
 **Reportados em 21/10/2026:** 1 → [Kof4j#931](https://github.com/KofLang/Kof4j/issues/931),
@@ -34,6 +34,31 @@ já estão corrigidas no 0.9.0 (pré-lançamento).
 
 Velocidade e memória do KofTerm são praticamente iguais nos três. Pedido de uma versão estável com as duas correções:
 [Kof4j#1260](https://github.com/KofLang/Kof4j/issues/1260). Desde então o projeto usa o 0.9.0.
+
+## Situação em 29/12/2026, com o KOF 0.9.0
+
+O pacote de 25/12/2026 ainda é o mais novo publicado. Os achados sem número de issue têm rascunho pronto e **não foram
+enviados**: [docs/issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md).
+
+| Achado | Situação no 0.9.0 |
+|---|---|
+| 1, 2, 3 e 4 | corrigidos (#931 a #934) |
+| 5, 8, 9 e 10 | relatados, abertos (#1256 a #1259) |
+| 6 | corrigido; não precisa de relato |
+| 7 | continua; o KOF já o registra como defeito conhecido (43) |
+| 11 | continua; rascunho 5 |
+| 12 | é regra do KOF, pouco documentada; rascunho 10 |
+| 13 | `indexOf`, `lastIndexOf` e `split` quadráticos; rascunho 3 |
+| 14 | `time.collect()` com `spawn` apaga dados em uso; rascunho 1 |
+| 15 | `time.collect()` falha na JVM; rascunho 4 |
+| 16 | `readFile` e `readLine` sem verificação de null; rascunho 2 |
+| 17 | UTF-8 inválido; rascunho 7 |
+| 18 | `contains` com `\u0000` responde errado; rascunho 9 |
+| 19 | `kof test` e classes de outros arquivos: regra do KOF; mensagem do PKG006 errada, rascunho 8 |
+| 20 | comando desconhecido termina com código 0; rascunho 6 |
+
+Também corrigidos: a falha ao iniciar (#1220), o `trim()` de texto vazio, a lentidão do `charAt` (#1237), `Buffer(U8)`
+como parâmetro de função comum e o `kof build` de projeto com `package`, que passou a aceitar `--module-root` (#1227).
 
 ---
 
@@ -125,7 +150,7 @@ tela montada num buffer C com `stpcpy`. **Sugestão:** internar literais (um obj
 
 ---
 
-## 6. Constante `static` não serve de valor para `buffer.poke*` dentro de método de classe (ainda não reportado)
+## 6. Constante `static` não serve de valor para `buffer.poke*` dentro de método de classe (corrigido no 0.9.0)
 
 ```kof
 extern "libc.so.6" malloc(Long n): Long
@@ -145,6 +170,8 @@ Falha também com `var v = K.V` antes, e com `poke8`. Funciona com o literal (`p
 funciona a mesma chamada numa função de nível de arquivo (`main.kf` usa `Sys.POLLIN` assim). O
 erro aponta uma linha abaixo da chamada. Achado escrevendo o `kofterm selftest` (0.7).
 **Contorno:** literal com comentário (`buffer.poke32(pf + 4L, 1) // POLLIN`).
+**No 0.9.0:** o exemplo compila e grava o valor certo no native e na JVM, com `poke32(p, K.V)`, com `var v = K.V` e
+com a classe em outro arquivo. Não foi relatado e não precisa mais ser.
 
 ---
 
@@ -192,7 +219,7 @@ causa da lentidão ao colar linhas longas. **Contorno:** recortar com `substring
 
 ---
 
-## 11. A memória do native cresce para sempre, 1 MB por limpeza (ainda não reportado)
+## 11. A memória do native cresce para sempre, 1 MB por limpeza (rascunho 5)
 
 Um laço que só cria objetos e os abandona, medido em 28/12/2026 com o KOF 0.9.0:
 
@@ -209,6 +236,10 @@ foi alocado: devagar, mas sem parar.
 **Contorno:** `time.collect()` nas pausas do laço principal (`main.kf`). No KofTerm, a pior limpeza
 levou 8 ms em uso comum e 19 ms com 2.000 comandos no histórico e janela larga.
 **Sugestão:** contar o que foi alocado desde a última limpeza, e não só o crescimento da memória.
+**Refeito em 29/12/2026:** 12 milhões de objetos levam o pico a 41,2 MB; com `time.collect()` a cada 10 mil, 12,7 MB.
+**Cuidado com o contorno:** ele só serve enquanto o KofTerm não usar `spawn` (achado 14) e só no native (achado 15).
+Depois do primeiro `spawn`, o KOF desliga a limpeza automática até o fim do programa. Isso está na documentação deles
+(`memory-safety.md`, C-04): os mesmos 12 milhões de objetos chegaram a 741,6 MB.
 
 ---
 
@@ -218,18 +249,67 @@ O KOF copia o `char*` devolvido e não chama `free`. Isso está certo para `gete
 cada chamada deixa a cópia do C para trás: 12 milhões de chamadas passaram de 10 para 427 MB.
 **Contorno:** `memmove(d, s, n): String`, que devolve o próprio `d`, e depois `free(d)` (`textAt` em
 `00_libc.kf`): 1,6 milhão de cópias sem crescer.
+A regra já aparece nos documentos internos do KOF (`ffi-abi-structs.md`, D6-5), mas não nas páginas que ensinam
+`extern`. A JVM se comporta igual. Pedido de documentação no rascunho 10.
+
+---
+
+## 13. `indexOf`, `lastIndexOf` e `split` ficam quadráticos (native, rascunho 3)
+
+Uma busca sem resultado em 65 mil letras leva cerca de 1,8 s; em 16 mil, 0,1 s. O `contains` leva menos de 1 ms, e a JVM
+também. A rotina que converte posição em byte recomeça do início a cada posição. O `split` com separador de duas letras
+usa a mesma busca (2,6 s em 65 mil letras). No KofTerm, o autoteste gastava 45 s em 300 mil linhas.
+**Contorno:** `contains` antes do `indexOf` (`expect`, em `selftest.kf`).
+
+## 14. `time.collect()` com `spawn` em andamento apaga dados em uso (native, rascunho 1)
+
+A limpeza não olha a pilha das outras tarefas. A limpeza automática se desliga depois do primeiro `spawn`, mas a manual
+não: uma lista de 300 itens da tarefa virou a lista de 3.000 itens do `main`, sem erro, em 10 de 10 execuções.
+**No KofTerm:** não ocorre, porque o programa não usa `spawn`. Se um dia usar, o `time.collect()` do `main.kf` tem de sair.
+
+## 15. `time.collect()` falha na JVM (rascunho 4)
+
+Compila, mas ao executar dá `NoClassDefFoundError: kof/time/Time`. O KofTerm só roda no native e não é afetado.
+
+## 16. `readFile` e `readLine` devolvem null sem o compilador avisar (rascunho 2)
+
+A referência diz `String?`, mas usar o resultado sem verificar compila. Com null, o native termina com falha de
+segmentação (139) e a JVM com `NullPointerException`. `File(...).readText()` é recusado corretamente (SEM049).
+O KofTerm não usa essas funções.
+
+## 17. UTF-8 inválido: `contains` e `indexOf` discordam, e `substring` lê além do fim (native, rascunho 7)
+
+Com os bytes `a 342 b c`, `contains("bc")` é true e `indexOf("bc")` é -1. Com `x y 342`, a última letra sai com dois bytes
+que não são do texto. Com `x y 360`, `substring` encerra o programa.
+**Contorno:** `cleanUtf8`, em `storage.kf`, e o `if (at < 0)` do `expect`, em `selftest.kf`.
+
+## 18. `contains` com `\u0000` responde errado (native, rascunho 9)
+
+`"ab".contains("b\u0000")` é true no native e false na JVM: a comparação passa do fim do texto.
+
+## 19. `kof test arquivo.kf` não enxerga as classes dos outros arquivos (regra do KOF, rascunho 8)
+
+É proposital: cada arquivo é testado como um programa separado. A forma suportada é `package`, `import` e
+`kof test --module-root src src/app/calc.kf`; no 0.9.0, `kof build` do mesmo projeto também funciona. Sem `package`, não há
+saída: `import lib` dá PKG006 dizendo que esperava `lib.kf` na raiz, onde o arquivo está. O rascunho pede a correção da
+mensagem e uma dica. **No KofTerm:** as cópias de `vtCut`, `ixCut` e outras podem acabar se o projeto passar a usar `package`.
+
+## 20. Comando desconhecido termina com código 0 (rascunho 6)
+
+O comando certo é `kof version`, que funciona. O defeito é que `kof --version`, ou qualquer comando inexistente, escreve
+`unknown: ...` e termina com código 0, como se tivesse dado certo.
 
 ---
 
 ## Outras observações (não são bugs, mas valem para a documentação)
 
-- `charAt(i)` devolve um caractere, não `String`: `s.charAt(0) == " "` é sempre falso. Usar
-  `s.substring(i, i + 1)`.
-- Um literal `"\\"` não produz barra invertida.
-- `assert(cond, msg)` exige `msg` literal (`PARSE087`).
+- `charAt(i)` devolve um caractere, não `String`: `s.charAt(0) == " "` é sempre falso, também na JVM. Usar
+  `s.charAt(0) == ' '` ou `s.substring(i, i + 1)`.
+- Um literal `"\\"` não produzia barra invertida. No 0.9.0 produz, no native e na JVM.
+- `assert(cond, msg)` exige `msg` literal (`PARSE087`), como diz a referência deles.
 - Não há constante no nível do arquivo (`val X = 1` fora de função é `PARSE007`); usar
   `static` numa classe.
-- `Buffer(U8)` só é aceito dentro de `extern`, não como parâmetro de função comum.
-- `kof test` compila um arquivo por vez; com `package` + `--module-root` os testes funcionam,
-  mas o `kof build --target native` do mesmo projeto falha com `PKG004`.
+- `Buffer(U8)` só era aceito dentro de `extern`. No 0.9.0 também é aceito como parâmetro de função comum.
+- `kof test` compila um arquivo por vez; com `package` + `--module-root` os testes funcionam. O `kof build` do mesmo
+  projeto falhava com `PKG004`; no 0.9.0 funciona (achado 19).
 - `Map.get` devolve `V?`; o `KtIntMap` do projeto devolve 0 para chave ausente.
