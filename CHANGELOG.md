@@ -8,6 +8,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
 - Text pasted at the prompt no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
 - When you typed a command that asks for a password while another command was still running, the password could reach the screen and the history. What you type while a program hides it now goes only to that program
+- More commands with a password in them stay out of the history and of contributions: `sudo mysql -pPASSWORD`, `curl -uname:password`, `curl --user=name:password` and `7z -pPASSWORD`, also after `&&`, `|`, `ssh` or `docker exec`, or with a TAB between words
 
 ### Fixed
 - What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command
