@@ -465,8 +465,13 @@ String shellRc(String dir, Boolean login, String token) {
         // fora da funcao: `set` e `declare -f` mostram o corpo dela, e o pedido escrito ali seria atendido
         "__kofterm_osc='" + esc + "]7770;" + token + "'\n" +
         "__kofterm_late() {\n" +
-        "  local x= c= b i LC_ALL=C\n" +
-        "  IFS= read -rs -t 2 -d '\u001e' -p \"$__kofterm_osc;?" + bel + "\" x\n" +
+        "  local x= y= c= b i p=\"$__kofterm_osc;?" + bel + "\" LC_ALL=C\n" +
+        // se a maquina parar (uma VM em pausa), o tempo acaba antes de o KofTerm responder, e a resposta
+        // atrasada estragaria o comando seguinte: espera de novo, ate 10 s no total. 142: o tempo acabou
+        "  for i in 1 2 3 4 5; do\n" +
+        "    b=0; IFS= read -rs -t 2 -d '\u001e' -p \"$p\" y || b=$?\n" +
+        "    x+=$y; p=; [ $b = 142 ] || break\n" +
+        "  done\n" +
         "  for ((i = 0; i < ${#x}; i++)); do\n" +
         "    printf -v b %d \"'${x:i:1}\"; printf -v b %02x $((b & 255)); c+=$b\n" +
         "    if [ ${#c} -ge 2000 ]; then printf %s \"$__kofterm_osc;=$c" + bel + "\" >&2; c=; fi\n" +

@@ -548,6 +548,16 @@ Int runSelftest() {
     s.settle(300)
     s.send("set +x\r")
     s.settle(600)
+    // o KofTerm para por mais de 2 s (uma VM em pausa) bem quando o gancho espera a resposta dele
+    s.send("stty raw -echo; sleep 0.4; stty sane\r")
+    s.settle(150)
+    s.send("echo PAUSA_$((40+25))\r")
+    s.settle(100)
+    stKill(s.p.pid, 19) // SIGSTOP
+    stSleep(2800)
+    stKill(s.p.pid, 18) // SIGCONT
+    rep.check(s.expect("PAUSA_65", 5000), "digitado antes de uma pausa da máquina", "a resposta atrasada estragou o comando")
+    s.settle(600)
     // 4f. outro programa toma o teclado com texto colado, sem Enter: nada dele roda
     var taker = "(trap '' TTOU; sleep 1; stty -echo) &\r"
     s.send(taker)
