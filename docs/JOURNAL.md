@@ -262,3 +262,26 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 
 ### Not solved
 - Memory still grows, about 1.8 MB per stress round.
+
+---
+
+## 29/12/2026: version 0.9.4, passwords in the history and four stress windows
+
+### What was found
+- A command typed before the prompt came back went straight to Bash, and KofTerm then opened its own command line. The answer to that command, such as a password, was saved in the history: about 1 in 4 tries in a test made for it. KofTerm now leaves the keyboard with Bash while it still has a line to run. After the fix: 0 in more than 400 tries.
+- The password filter missed common forms, such as `sudo mysql -pPASSWORD`. It was widened and compared with the old one on more than 300,000 lines.
+- Opening with 3,000 commands took about 7 seconds, because each saved line went through slow text handling. It now takes about half a second.
+- F1 drew the whole screen for each key. 400 keys went from 6 seconds to a few milliseconds.
+- When the computer stopped for more than 2 seconds as a program closed, the prompt hook gave up too early and the next command failed. One stress run in a virtual machine showed it.
+
+### What went wrong on the way
+- One selftest failure was first blamed on a busy machine. It was KOF's `indexOf`, which starts again from the beginning for each letter, and the change had made it slower. The test now uses `contains`.
+- Some new checks passed even with the bug present. Each one was kept only after it failed on the old code.
+- A limit of 7,000 KB in the stress test let the missing memory cleanup pass in 3 of 6 five-minute runs. It is now 5,000 KB, with 140 KB for each round.
+
+### KOF
+- Ten drafts for Kof4j are in [issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md), not sent yet.
+
+### Not solved
+- In two-hour runs the rounds get about 50% slower, cause not found.
+- Memory grows a little with each new command that KofTerm learns.
