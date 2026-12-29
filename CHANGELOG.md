@@ -28,6 +28,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - KofTerm closed at once when the terminal did not say its size, as some tools that open a terminal do. It now starts with 24 lines by 80 columns
 - The F1 screen used a little more memory with each key you pressed
 - KofTerm got slower with each new command. After thousands of commands in one window, each key could take up to half a second, and text could arrive late. The grey suggestion now takes the same few milliseconds
+- KofTerm took longer to open the more commands you had in the history: more than 7 seconds with 3,000. It now takes about half a second, and about a third of a second with an empty history. Lines that look like passwords or keys are still removed, by the same rules
 - Memory grows much less in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
 - Listing files while you type no longer leaves a copy of each name in memory
 - `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked

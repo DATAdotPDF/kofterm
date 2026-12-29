@@ -289,13 +289,13 @@ List<String> recipeWords(String s) {
     var out = listOf<String>()
     var cur = ""
     var low = s.toLowerCase()
+    var keep = "abcdefghijklmnopqrstuvwxyz0123456789{}-_./~+:@"
     var i = 0
     while (i < low.length()) {
         var c = recipeAt(low, i)
-        if (c.length() > 0) {
-            c = recipeFold(c) // "" (segunda metade de um emoji) nao passa pelo fold: "áàâãä" contem ""
+        if (c.length() > 0 && low.charAt(i) as Int >= 128) {
+            c = recipeFold(c) // so acento muda; "" (segunda metade de um emoji) nao passa pelo fold: "áàâãä" contem ""
         }
-        var keep = "abcdefghijklmnopqrstuvwxyz0123456789{}-_./~+:@"
         if (keep.contains(c)) {
             cur = cur + c
         } else {

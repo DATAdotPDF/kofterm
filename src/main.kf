@@ -96,17 +96,7 @@ main() {
         brain.loadContrib(loadLines(f))
     }
     // o arquivo de eventos também perde o que tiver cara de segredo (gravado por versões antigas)
-    var allEvents = loadLines(brain.eventsPath)
-    var events = listOf<String>()
-    for (var e in allEvents) {
-        var parts = splitOn(e, "\u0009")
-        if (!privateLine(parts.get(parts.size - 1))) {
-            events.add(e)
-        }
-    }
-    if (events.size != allEvents.size) {
-        saveLines(brain.eventsPath, events)
-    }
+    var events = brain.readEvents()
     if (events.size == 0) {
         // primeira vez com a Fase 4: aproveita o historico da Fase 2 (sem codigos de saida)
         for (var h in session.hist.items) {
@@ -118,6 +108,8 @@ main() {
     var scanner = PromptScanner()
     scanner.setToken(token)
 
+    // a sobra da carga vira espaco livre: sem isto, com o historico vazio, cada tecla custava 3 ms a mais
+    time.collect()
     ttyRaw(Sys.STDIN)
     session.start(winRows(ws), winCols(ws))
     var exitCode = -1
