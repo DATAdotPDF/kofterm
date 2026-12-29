@@ -292,6 +292,9 @@ class KeyDecoder {
                 pasteCr = false
                 return Key(K.PASTE_START, 0)
             }
+            if (params == "201") {
+                return Key(K.PASTE_END, 0) // o comeco foi lido por outro decodificador (uma sobra)
+            }
             if (params == "1" || params == "7") { return Key(K.HOME, 0) }
             if (params == "4" || params == "8") { return Key(K.END, 0) }
         }

@@ -1394,10 +1394,21 @@ class Session {
         }
     }
 
+    Int keyBytes(Key k) {
+        if (k.kind != K.CHAR || k.code < 128) { return 1 }
+        if (k.code < 2048) { return 2 }
+        if (k.code < 65536) { return 3 }
+        return 4
+    }
+
     // O programa que abriu e quem quer o texto colado (uma senha, uma pergunta): entrega a ele.
     passPaste(Boolean echo) {
         var ks = pasted
-        if (ks.size > Session.GIVE_MAX) {
+        var bytes = 0
+        for (var k in ks) {
+            bytes = bytes + keyBytes(k)
+        }
+        if (bytes > Session.GIVE_MAX) {
             if (!echo) {
                 pasted = listOf<Key>() // pode ser um segredo: melhor perder do que mostrar
             }
@@ -1425,6 +1436,7 @@ class Session {
             quietSince = stNow()
         } else if (stNow() - quietSince >= 40L) {
             quietSince = 0L
+            gavePaste = true
             passPaste(echo)
         }
     }
@@ -1477,22 +1489,114 @@ class Session {
 
     // Quantos bytes a pessoa digitou depois do ultimo que a tela escondeu (-1: nada foi escondido).
     // O que sobra no terminal e sempre o fim do que foi digitado: se sobrou mais do que isso, a
-    // sobra tem parte de uma senha.
+    // sobra tem parte de uma senha. A conta segue o que o terminal do Linux faz com cada tecla.
     Int sinceHidden = -1
     Boolean hiddenCut = false // o ultimo escondido nao foi um Enter: a linha segue depois dele
+    Boolean hiddenHere = false // essa linha e a que esta sendo digitada agora
+    List<Int> lineShown = listOf<Int>() // o que apareceu dela: Backspace e Ctrl+U so apagam a linha atual
 
     noteHidden(Int b, Boolean raw, Boolean echo) {
         if (!raw && !echo && b != 4) {
             sinceHidden = 0
             hiddenCut = b != 13 && b != 10
-        } else if (sinceHidden >= 0 && b != 4) {
-            if (b == 127 || b == 8 || b == 21 || b == 23) {
-                sinceHidden = 0 // apagou: a conta ja nao serve, joga fora o que veio antes
-                hiddenCut = true
-            } else {
-                sinceHidden = sinceHidden + 1
+            hiddenHere = hiddenCut
+            lineShown = listOf<Int>()
+            return
+        }
+        if (sinceHidden < 0) {
+            return
+        }
+        if (b == 4) {
+            lineShown = listOf<Int>() // Ctrl+D entrega a linha: nada antes dele pode ser apagado
+            return
+        }
+        var erases = b == 127 || b == 8 || b == 21 || b == 23
+        if (raw && erases) {
+            sinceHidden = 0 // sem o modo de linha a tecla nao apaga: na duvida, joga fora
+            hiddenCut = true
+        } else if (erases) {
+            var word = false
+            while (lineShown.size > 0) {
+                var lead = popShown(word)
+                if (lead < 0 || b == 127 || b == 8) {
+                    break
+                }
+                word = b == 23 && (word || wordByte(lead))
+            }
+            if (b == 21 && hiddenHere) {
+                hiddenHere = false // a linha inteira saiu, com a parte escondida
+                hiddenCut = false
+            }
+        } else if (b == 15 || b == 17 || b == 18 || b == 19 || b == 22) {
+            hiddenCut = true // o terminal costuma ficar com estas; se nao ficou, o Enter so avisa
+        } else {
+            sinceHidden = sinceHidden + 1
+            lineShown.add(b)
+            if (b == 13 || b == 10) {
+                lineShown = listOf<Int>()
+                hiddenHere = false
             }
         }
+    }
+
+    Boolean wordByte(Int b) {
+        return b >= 48 && b <= 57 || b >= 65 && b <= 90 || b >= 97 && b <= 122 || b == 95 || b >= 192
+    }
+
+    // Apaga a ultima letra de lineShown (em UTF-8, com os bytes de continuacao) e devolve o
+    // primeiro byte dela. Com `inWord`, para antes de sair da palavra (Ctrl+W) e devolve -1.
+    Int popShown(Boolean inWord) {
+        var from = lineShown.size - 1
+        while (from > 0 && lineShown.get(from) >= 128 && lineShown.get(from) < 192) {
+            from = from - 1
+        }
+        var lead = lineShown.get(from)
+        if (inWord && !wordByte(lead)) {
+            return -1
+        }
+        sinceHidden = sinceHidden - (lineShown.size - from)
+        var rest = listOf<Int>()
+        var i = 0
+        while (i < from) {
+            rest.add(lineShown.get(i))
+            i = i + 1
+        }
+        lineShown = rest
+        return lead
+    }
+
+    Boolean hasNext() {
+        return queuePos < queue.size
+    }
+
+    // Antes de mandar a proxima linha colada: a que ficou digitada pela metade no terminal se
+    // juntaria a ela. Sai de la e espera junto da sobra.
+    rescueAhead(List<Int> late) {
+        if (ahead.size == 0 || ahead.size >= 4000 || !hasNext() || !ttyDropPartial(master)) {
+            return
+        }
+        for (var b in ahead) {
+            late.add(b)
+        }
+        ahead = listOf<Int>()
+    }
+
+    // Texto colado foi entregue sozinho a um programa, e ele nao leu: na linha de comando, ele volta
+    // como colado, e um Enter dentro dele nao roda nada.
+    Boolean gavePaste = false
+
+    List<Int> asPasted(List<Int> late) {
+        if (!gavePaste) {
+            return late
+        }
+        var out = listOf(27, 91, 50, 48, 48, 126)
+        for (var b in late) {
+            out.add(b)
+        }
+        for (var b in listOf(27, 91, 50, 48, 49, 126)) {
+            out.add(b)
+        }
+        return out
     }
 
     // Tira da sobra o que foi digitado sem eco.
@@ -1638,8 +1742,12 @@ class Session {
                 i = i + 1
                 continue
             }
+            var wasCut = cutLine
             onKey(k)
             i = i + 1
+            if (wasCut && !cutLine && editing && k.kind == K.ENTER) {
+                return // so avisou: as linhas seguintes da mesma sobra se juntariam a esta
+            }
             if (k.kind != K.CHAR || !editing || tab.open || searching || picking) {
                 continue
             }
