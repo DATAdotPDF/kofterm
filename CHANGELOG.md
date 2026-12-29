@@ -10,7 +10,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked
 
 ### Changed
-- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 5 minutes)
+- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes)
 
 ## [0.9.3] - 28/12/2026
 

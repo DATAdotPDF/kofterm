@@ -5,7 +5,7 @@
 
 class Loop {
     static Long CHUNK = 4096L
-    // trabalho feito (voltas do laco, com peso extra para texto colado e mudanca de tamanho)
+    // trabalho feito: voltas do laco, com peso extra para teclas, saida grande e mudanca de tamanho
     static Int CLEAN_IDLE = 32 // ate limpar a memoria numa pausa
     static Int CLEAN_MAX = 512 // ate limpar mesmo sem pausa
 }
@@ -179,7 +179,8 @@ main() {
                 wait = holdWait
             }
             // o KOF so limpa a memoria sozinho depois de crescer mais 1 MB, que ele nao devolve
-            // (docs/KOF_FINDINGS.md). Limpando antes, nas pausas, o tamanho fica parado
+            // (docs/KOF_FINDINGS.md). Limpando antes, nas pausas, o tamanho fica parado.
+            // So e seguro com uma thread: com `spawn` o KOF nao olha a pilha das outras
             var ready = 0
             if (work >= Loop.CLEAN_IDLE) {
                 ready = ppoll(fds, 3L, noWait, 0L)
@@ -202,6 +203,8 @@ main() {
                     if (n <= 0L) {
                         running = false // bash saiu (EIO no master)
                     } else {
+                        // cada simbolo fora do ASCII cria Strings: 4 KB valem 16
+                        work = work + ((n / 256L) as Int)
                         // separa o marcador de prompt; o resto vai para o emulador, na ordem
                         var vt = session.vt
                         var i = 0L

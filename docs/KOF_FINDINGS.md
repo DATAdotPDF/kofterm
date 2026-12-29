@@ -202,12 +202,12 @@ Um laço que só cria objetos e os abandona, medido em 28/12/2026 com o KOF 0.9.
 | `"abc" + i + "def"` | 11,6 MB | 96 MB |
 
 O mesmo laço (6 milhões de voltas) com `time.collect()` a cada 10 mil voltas não cresce nada: 5.456 KB do começo ao fim, sem
-gastar mais tempo. **Causa**, lida em `RuntimeMemory.java`: quando a lista de blocos livres acaba,
+gastar mais tempo. **Causa**, lida em `RuntimeMemory.java`: quando nenhum bloco livre serve,
 `kof_alloc` só limpa se a memória já cresceu 1 MiB desde a última limpeza (o ritmo da #781). Cada
 limpeza custa 1 MiB novo, que nunca volta. O total cresce mais ou menos com a raiz quadrada do que
 foi alocado: devagar, mas sem parar.
 **Contorno:** `time.collect()` nas pausas do laço principal (`main.kf`). No KofTerm, a pior limpeza
-levou 8 ms.
+levou 8 ms em uso comum e 19 ms com 2.000 comandos no histórico e janela larga.
 **Sugestão:** contar o que foi alocado desde a última limpeza, e não só o crescimento da memória.
 
 ---

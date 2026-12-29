@@ -100,6 +100,9 @@ class Sys {
 // Copia n bytes UTF-8 de um ponteiro cru para uma String do KOF.
 String textAt(Long p, Long n) {
     var tmp = malloc(n + 1L)
+    if (tmp == 0L) {
+        return ""
+    }
     buffer.poke8(tmp + n, 0)
     var s = memmove(tmp, p, n)
     free(tmp)

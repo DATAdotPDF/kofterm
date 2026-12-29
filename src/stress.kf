@@ -14,10 +14,12 @@ class Stress {
     // Memória por rodada. Uma execução curta mede quase só o aquecimento (1 a 3 MB por rodada);
     // antes de as linhas serem reaproveitadas ao mudar o tamanho da janela, eram 7 a 10 MB.
     static Int KB_LIMIT = 4000
-    // Depois do aquecimento a memória tem de parar. Medido em 28/12/2026 na segunda metade de
-    // 5 minutos: 1.350 KB por rodada na 0.9.3, sem as limpezas nas pausas (main.kf).
+    // Depois do aquecimento a memória tem de parar. O limite é o total da segunda metade: sem as
+    // limpezas de main.kf o crescimento desacelera, e uma média por rodada passaria numa execução
+    // longa. Medido em 28/12/2026 em 5 minutos: 4 MB com as limpezas e 12 MB sem elas.
     static Int STEADY_ROUNDS = 16
-    static Int STEADY_KB = 700
+    static Int STEADY_KB = 7000
+    static Int STEADY_ROUND_KB = 60 // o que cada rodada guarda de verdade: histórico e aprendizado
     static Int MIN_ROUNDS = 4 // roda pelo menos estas, para a medida da memória valer
 }
 
@@ -405,8 +407,11 @@ Int runStress(List<String> args) {
         rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
         if (rounds >= Stress.STEADY_ROUNDS) {
             var half = rounds / 2
-            var late = (kbs.get(rounds - 1) - kbs.get(half - 1)) / (rounds - half)
-            rep.check(late <= Stress.STEADY_KB, "memória estável na segunda metade: " + late + " KB por rodada", "" + late + " KB por rodada, o limite é " + Stress.STEADY_KB)
+            var late = kbs.get(rounds - 1) - kbs.get(half - 1)
+            var limit = Stress.STEADY_KB + Stress.STEADY_ROUND_KB * (rounds - half)
+            rep.check(late <= limit, "memória estável: " + late + " KB na segunda metade, o limite é " + limit, "cresceu " + late + " KB na segunda metade, o limite é " + limit)
+        } else {
+            println("  memória estável: não medida, precisa de " + Stress.STEADY_ROUNDS + " rodadas (uns 6 minutos)")
         }
     }
     r.s.finish()
