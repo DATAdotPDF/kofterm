@@ -6,7 +6,8 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ### Security
 - TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
-- Pasted text no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
+- Text pasted at the prompt no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
+- A password typed while another command was still running, before the program asked for it, could reach the screen and the history. What you type while the screen hides it is now never brought back
 
 ### Fixed
 - What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command

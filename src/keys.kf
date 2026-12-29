@@ -60,6 +60,7 @@ class KeyDecoder {
             pasteBreaks = 0
             pending = listOf<Int>()
             var stop = listOf<Key>()
+            stop.add(Key(K.PASTE_END, 0))
             stop.add(Key(K.CTRL_C, 0))
             return stop
         }

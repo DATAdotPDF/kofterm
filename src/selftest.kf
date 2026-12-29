@@ -523,21 +523,25 @@ Int runSelftest() {
     s.settle(800)
     s.send("abacaxi\r")
     var gotPass = s.expect("SENHA_47", 5000)
-    var leaked = false
-    for (var h in loadLines(home + "/.local/share/kofterm/history")) {
-        leaked = leaked || h.contains("abacaxi")
+    s.settle(800) // o prompt seguinte: uma sobra apareceria nele
+    var leaked = s.out.contains("abacaxi")
+    for (var f in listOf("history", "events")) {
+        for (var h in loadLines(home + "/.local/share/kofterm/" + f)) {
+            leaked = leaked || h.contains("abacaxi")
+        }
     }
-    rep.check(gotPass && !leaked, "senha pedida por uma linha colada", "não chegou ao programa ou ficou no histórico")
+    rep.check(gotPass && !leaked, "senha pedida por uma linha colada", "não chegou ao programa, ou apareceu na tela ou no histórico")
     // 8g. TAB num nome de arquivo com ; nao pode virar outro comando
-    s.settle(600)
-    s.send("touch \"zq;$((40+15))\"\r")
+    s.send("touch 'zq;echo FURO_$((40+15))'\r")
     s.settle(600)
     s.send("echo zq")
     s.settle(400)
     s.send("\t")
     s.settle(300)
     s.send("\r")
-    rep.check(s.expect("zq;55", 5000), "TAB num nome de arquivo com ;", "o nome virou um comando")
+    var hole = s.expect("FURO_55", 1500)
+    s.send("rm -f zq*; echo VIVO_$((40+16))\r")
+    rep.check(!hole && s.expect("VIVO_56", 5000), "TAB num nome de arquivo com ;", "o nome virou um comando")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")

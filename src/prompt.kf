@@ -117,6 +117,12 @@ class PromptScanner {
         return i < payload.size && payload.get(i) == 43
     }
 
+    // "x": o bash leu o comando inteiro e vai comecar a roda-lo (o PS0, do bash 4.4 em diante).
+    Boolean asksStart() {
+        var i = fieldStart(1)
+        return i < payload.size && payload.get(i) == 120
+    }
+
     // Os bytes que o marcador "=" traz.
     addLate(List<Int> out) {
         var i = fieldStart(1) + 1
@@ -309,6 +315,17 @@ test "marcador imitado (sem o token) e ignorado" {
     // e o verdadeiro continua funcionando depois
     scanAll(s, pmBytes("^]7770;a1b2;0;1000;/~"), marks)
     assert(marks.size == 1, "marcador verdadeiro aceito")
+}
+
+test "o marcador de comeco nao se confunde com os outros" {
+    var s = pmScanner()
+    var marks = listOf<Int>()
+    scanAll(s, pmBytes("^]7770;a1b2;x"), marks)
+    s.feed(7)
+    assert(s.asksStart() && !s.asksMore() && !s.asksLate() && !s.bringsLate(), "comeco")
+    scanAll(s, pmBytes("^]7770;a1b2;+"), marks)
+    s.feed(7)
+    assert(!s.asksStart() && s.asksMore(), "continuacao")
 }
 
 test "marcador sem fim nao cresce sem limite" {

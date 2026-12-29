@@ -452,6 +452,7 @@ String shellRc(String dir, Boolean login, String token) {
         "unset -v __kofterm_bind\n" +
         "__kofterm_mark='" + esc + "]7770;" + token + ";$__kofterm_s;$EUID;$PWD" + bel + "'\n" +
         "__kofterm_more='" + esc + "]7770;" + token + ";+" + bel + "'\n" +
+        "__kofterm_start='" + esc + "]7770;" + token + ";x" + bel + "'\n" +
         "__kofterm_late() {\n" +
         "  local x= c= b i LC_ALL=C\n" +
         "  IFS= read -rs -t 2 -d '\u001e' -p '" + esc + "]7770;" + token + ";?" + bel + "' x\n" +
@@ -471,7 +472,7 @@ String shellRc(String dir, Boolean login, String token) {
         "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n\n__kofterm_prompt\" ;; esac\n" +
         "  fi\n" +
         "}\n" +
-        "__kofterm_prompt() { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; __kofterm_hook; }\n" +
+        "__kofterm_prompt() { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; }\n" +
         "__kofterm_hook\n" +
         extra
 }

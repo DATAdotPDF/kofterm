@@ -146,6 +146,11 @@ main() {
     buffer.poke64(escWait, 0L)
     buffer.poke64(escWait + 8L, 30000000L)
     var holdKeys = false // o bash esta lendo a sobra: teclas novas esperam o prompt
+    var hasStart = false // este bash avisa quando um comando comeca (PS0)
+    var startBy = 0L // ate quando esperar esse aviso com o teclado parado
+    var checkWait = malloc(16L) // 50 ms
+    buffer.poke64(checkWait, 0L)
+    buffer.poke64(checkWait + 8L, 50000000L)
     try {
         buffer.poke32(fds, Sys.STDIN)
         buffer.poke32(fds + 8L, child.master)
@@ -162,6 +167,13 @@ main() {
                     session.releaseHeld()
                 }
             }
+            if (startBy > 0L && stNow() >= startBy) {
+                startBy = 0L
+                holdKeys = false // o aviso nao veio: um Ctrl+C precisa poder chegar
+            }
+            if (!holdKeys) {
+                session.checkPaste()
+            }
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
             if (holdKeys || session.holding) {
                 buffer.poke32(fds + 4L, 0)
@@ -173,6 +185,9 @@ main() {
             var wait = 0L
             if (brain.learning() && session.editing) {
                 wait = noWait
+            }
+            if (startBy > 0L || session.pasted.size > 0 && !session.editing) {
+                wait = checkWait
             }
             if (session.holding) {
                 if (left < 1L) {
@@ -235,13 +250,29 @@ main() {
                             } else if (r == Feed.MARK && scanner.asksLate()) {
                                 session.sendByte(30)
                                 holdKeys = true
+                                startBy = stNow() + 1000L // um PROMPT_COMMAND lento nao pode prender o Ctrl+C
                                 session.ahead = listOf<Int>() // o gancho devolve tudo o que sobrou
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.bringsLate()) {
                                 scanner.addLate(late)
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.asksMore()) {
-                                session.onMore()
+                                // no meio de um bloco colado, o que se digita espera o bloco acabar
+                                holdKeys = session.onMore() && hasStart
+                                startBy = stNow() + 1000L
+                                i = i + 1L
+                            } else if (r == Feed.MARK && scanner.asksStart()) {
+                                hasStart = true
+                                if (startBy > 0L) {
+                                    holdKeys = false
+                                    startBy = 0L
+                                }
+                                if (late.size > 0 && late.size <= Session.GIVE_MAX) {
+                                    saveFile(latePath, "")
+                                    lateMarked = true
+                                    session.giveBack(late)
+                                    late = listOf<Int>()
+                                }
                                 i = i + 1L
                             } else if (r == Feed.MARK) {
                                 session.brain.outputTail = ringToString(tail, tailSize, tailPos, tailLen).toLowerCase()
@@ -254,19 +285,14 @@ main() {
                                     unlink(latePath)
                                     lateMarked = false
                                 }
-                                if (session.lateSecret) {
-                                    session.lateSecret = false
-                                    session.cutLine = late.size > 0
-                                    late = listOf<Int>() // resto de uma senha: nao vai para a tela
-                                }
+                                late = session.withoutHidden(late) // resto de uma senha: nao vai para a tela
                                 if (session.runNext()) {
-                                    if (late.size > 0) {
-                                        saveFile(latePath, "")
-                                        lateMarked = true
-                                        session.giveBack(late)
-                                        late = listOf<Int>()
-                                    }
+                                    // `late` so volta ao terminal quando o comando comecar: antes disso
+                                    // o bash o leria como parte de um for ou de um here-document
+                                    holdKeys = hasStart
+                                    startBy = stNow() + 1000L
                                 } else {
+                                    startBy = 0L
                                     session.releaseHeld()
                                     session.typedOut = false
                                     if (late.size > 0) {
@@ -325,7 +351,9 @@ main() {
                             lateMarked = true
                         }
                         var raw = ttyIsRaw(child.master)
-                        if (keys.pasting || !raw && !session.vt.wantsPaste && hasPaste(buf, n)) {
+                        var key = buffer.peek8(buf)
+                        var stops = n == 1L && (key == 26 || key == 28) // Ctrl+Z, Ctrl+\
+                        if (keys.pasting || session.pasted.size > 0 && !stops || !raw && !session.vt.wantsPaste && hasPaste(buf, n)) {
                             // colado logo depois de um Enter: os marcadores nao vao para o programa
                             session.onKeys(keys.decode(toList(buf, n)))
                         } else {
@@ -368,6 +396,7 @@ main() {
     close(child.master)
     close(sfd)
     free(escWait)
+    free(checkWait)
     free(info)
     free(buf)
     free(fds)

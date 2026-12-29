@@ -252,6 +252,7 @@ Int runUninstall(List<String> args) {
         }
     }
     unlink(dir + "/origem")
+    unlink(dir + "/origem.parte")
     for (var sub in listOf("index", "corpus", "recipes", "datasets/contrib")) {
         for (var f in listFiles(dir + "/" + sub, "")) {
             unlink(f)
@@ -262,6 +263,7 @@ Int runUninstall(List<String> args) {
     if (purge) {
         for (var f in listOf("history", "events", "panel", "mouse", "lang")) {
             unlink(dir + "/" + f)
+            unlink(dir + "/" + f + ".parte")
         }
         rmdir(dir)
         println("KofTerm removido, junto com historico e aprendizado.")

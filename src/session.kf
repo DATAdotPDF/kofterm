@@ -1376,16 +1376,54 @@ class Session {
     // Comeco de linha digitado sem eco (parecia senha) e jogado fora: o resto dela nao pode rodar
     // sozinho, porque `echo rm x` viraria `rm x`. O primeiro Enter so avisa.
     Boolean cutLine = false
+    Boolean cutSeen = false // ja ha texto na linha cortada; se ela esvaziar, o aviso acaba
 
     // Texto colado no instante em que um comando comecava: espera a linha de comando, sem rodar.
     Boolean holdPaste = false
     List<Key> pasted = listOf<Key>()
 
+    static Int GIVE_MAX = 3500 // o terminal guarda 4 KB: escrever mais que isso poderia travar
+
     releasePaste() {
-        if (pasted.size > 0 && editing) {
+        if (pasted.size > 0 && editing && !holdPaste) {
             var ks = pasted
             pasted = listOf<Key>()
             onKeys(ks)
+        }
+    }
+
+    // O programa que abriu e quem quer o texto colado (uma senha, uma pergunta): entrega a ele.
+    passPaste(Boolean echo) {
+        var ks = pasted
+        if (ks.size > Session.GIVE_MAX) {
+            if (!echo) {
+                pasted = listOf<Key>() // pode ser um segredo: melhor perder do que mostrar
+            }
+            return
+        }
+        pasted = listOf<Key>()
+        for (var k in ks) {
+            forwardKey(k)
+        }
+    }
+
+    // Texto colado guardado, e o terminal deixou de mostrar o que se digita por 40 ms ou mais: um
+    // programa pede uma senha ou le tecla por tecla. (O gancho do prompt faz isso por um instante.)
+    Long quietSince = 0L
+
+    checkPaste() {
+        if (pasted.size == 0 || editing || holdPaste) {
+            quietSince = 0L
+            return
+        }
+        var echo = ttyEchoes(master)
+        if (echo && !ttyIsRaw(master)) {
+            quietSince = 0L
+        } else if (quietSince == 0L) {
+            quietSince = stNow()
+        } else if (stNow() - quietSince >= 40L) {
+            quietSince = 0L
+            passPaste(echo)
         }
     }
 
@@ -1410,10 +1448,14 @@ class Session {
     }
 
     // O bash imprimiu o PS2: a proxima linha colada, ou o editor para a pessoa continuar.
-    onMore() {
+    // Devolve true se mandou uma linha da fila.
+    Boolean onMore() {
         more = true
-        if (runNext() || sentLines) {
-            return // com linhas digitadas antes da hora, o bash ja tem o que ler
+        if (runNext()) {
+            return true
+        }
+        if (sentLines) {
+            return false // com linhas digitadas antes da hora, o bash ja tem o que ler
         }
         editing = true
         searching = false
@@ -1421,6 +1463,8 @@ class Session {
         ed.clear()
         startRow = vt.cy
         startCol = vt.cx
+        releasePaste()
+        return false
     }
 
     // O que foi digitado enquanto um comando rodava. `ahead` e a linha ainda sem Enter; so serve para
@@ -1428,7 +1472,44 @@ class Session {
     List<Int> ahead = listOf<Int>()
     Boolean sentLines = false
     Boolean typedOut = false
-    Boolean lateSecret = false // digitado sem eco e sem Enter: resto de uma senha
+
+    // Quantos bytes a pessoa digitou depois do ultimo que a tela escondeu (-1: nada foi escondido).
+    // O que sobra no terminal e sempre o fim do que foi digitado: se sobrou mais do que isso, a
+    // sobra tem parte de uma senha.
+    Int sinceHidden = -1
+    Boolean hiddenCut = false // o ultimo escondido nao foi um Enter: a linha segue depois dele
+
+    noteHidden(Int b, Boolean raw, Boolean echo) {
+        if (!raw && !echo && b != 4) {
+            sinceHidden = 0
+            hiddenCut = b != 13 && b != 10
+        } else if (sinceHidden >= 0 && b != 4) {
+            if (b == 127 || b == 8 || b == 21 || b == 23) {
+                sinceHidden = 0 // apagou: a conta ja nao serve, joga fora o que veio antes
+                hiddenCut = true
+            } else {
+                sinceHidden = sinceHidden + 1
+            }
+        }
+    }
+
+    // Tira da sobra o que foi digitado sem eco.
+    List<Int> withoutHidden(List<Int> late) {
+        var keep = sinceHidden
+        sinceHidden = -1
+        if (keep < 0 || late.size <= keep) {
+            return late
+        }
+        cutLine = hiddenCut
+        cutSeen = false
+        var out = listOf<Int>()
+        var i = late.size - keep
+        while (i < late.size) {
+            out.add(late.get(i))
+            i = i + 1
+        }
+        return out
+    }
 
     noteTyped(Long buf, Long n, Boolean raw, Boolean echo) {
         typedOut = true
@@ -1438,18 +1519,16 @@ class Session {
         var i = 0L
         while (i < n) {
             var b = buffer.peek8(buf + i)
+            noteHidden(b, raw, echo)
             if (b == 13 || b == 10 || b == 3 || b == 4 || b == 21 || b == 26 || b == 28) {
                 ahead = listOf<Int>()
-                lateSecret = false
                 if (b == 13 || b == 10) {
                     sentLines = true
                 }
                 if ((b == 3 || b == 26 || b == 28) && ttySignals(master)) {
                     dropQueue() // Ctrl+C, Ctrl+Z: o resto do que foi colado nao roda
                 }
-            } else if (!raw && !echo) {
-                lateSecret = true
-            } else if (!raw && ahead.size < 4000) {
+            } else if (!raw && echo && ahead.size < 4000) {
                 ahead.add(b)
             }
             i = i + 1L
@@ -1522,12 +1601,28 @@ class Session {
                 k = Key(K.CHAR, 32) // fim de linha colado numa busca
             }
             if (k.kind == K.PASTE_START) {
-                holdPaste = !editing
+                // com a senha ja sendo pedida, o texto colado e dela
+                holdPaste = !editing && ttyEchoes(master) && !ttyIsRaw(master)
                 i = i + 1
                 continue
             }
             if (k.kind == K.PASTE_END) {
                 holdPaste = false
+                releasePaste()
+                i = i + 1
+                continue
+            }
+            if (pasted.size > 0 && !holdPaste && !editing) {
+                // ainda nao se sabe de quem e o texto colado: o que vem depois espera junto. Um Enter
+                // e da pessoa, entao entrega tudo ao programa que esta aberto
+                if (k.kind == K.ENTER || k.kind == K.CTRL_D) {
+                    passPaste(ttyEchoes(master))
+                    forwardKey(k)
+                } else if (k.kind == K.CTRL_C) {
+                    forwardKey(k)
+                } else {
+                    pasted.add(k)
+                }
                 i = i + 1
                 continue
             }
@@ -1555,6 +1650,14 @@ class Session {
                     i = i + 1
                 }
                 ed.insert(run)
+            }
+        }
+        if (cutLine && editing) {
+            if (ed.line.length() > 0) {
+                cutSeen = true
+            } else if (cutSeen) {
+                cutLine = false
+                cutSeen = false
             }
         }
     }
@@ -1792,9 +1895,16 @@ class Session {
             return
         }
         ahead = listOf<Int>()
+        var code = 1
         if (k.kind == K.ENTER) {
             sentLines = true
+            code = 13
+        } else if (k.kind == K.BACKSPACE) {
+            code = 127
+        } else if (k.kind == K.CTRL_D) {
+            code = 4
         }
+        noteHidden(code, ttyIsRaw(master), ttyEchoes(master))
         if (k.kind == K.CTRL_C) {
             dropQueue()
         }
