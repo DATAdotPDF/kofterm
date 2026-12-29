@@ -96,17 +96,7 @@ main() {
         brain.loadContrib(loadLines(f))
     }
     // o arquivo de eventos também perde o que tiver cara de segredo (gravado por versões antigas)
-    var allEvents = loadLines(brain.eventsPath)
-    var events = listOf<String>()
-    for (var e in allEvents) {
-        var parts = splitOn(e, "\u0009")
-        if (!privateLine(parts.get(parts.size - 1))) {
-            events.add(e)
-        }
-    }
-    if (events.size != allEvents.size) {
-        saveLines(brain.eventsPath, events)
-    }
+    var events = brain.readEvents()
     if (events.size == 0) {
         // primeira vez com a Fase 4: aproveita o historico da Fase 2 (sem codigos de saida)
         for (var h in session.hist.items) {
@@ -118,6 +108,8 @@ main() {
     var scanner = PromptScanner()
     scanner.setToken(token)
 
+    // a sobra da carga vira espaco livre: sem isto, com o historico vazio, cada tecla custava 3 ms a mais
+    time.collect()
     ttyRaw(Sys.STDIN)
     session.start(winRows(ws), winCols(ws))
     var exitCode = -1
@@ -172,7 +164,7 @@ main() {
                 startBy = 0L
                 holdKeys = false // o aviso nao veio: um Ctrl+C precisa poder chegar
                 if (lineWaits && ttyDropPartial(child.master)) {
-                    // a linha sumiu (um PROMPT_COMMAND a leu): o bash espera um comando
+                    // a linha sumiu (um comando do PS1 a leu): o bash espera um comando
                     lineWaits = false
                     session.openLine()
                     if (!session.runNext()) {
@@ -180,7 +172,8 @@ main() {
                             late.add(b)
                         }
                         session.ahead = listOf<Int>()
-                        var again = late
+                        var again = session.asPasted(late)
+                        session.gavePaste = false
                         late = listOf<Int>()
                         session.onKeys(KeyDecoder().decode(again))
                     }
@@ -191,6 +184,10 @@ main() {
             }
             if (!holdKeys) {
                 session.checkPaste()
+                if (session.typedOut && !lateMarked && !session.editing) {
+                    saveFile(latePath, "") // entregou texto colado: o gancho confere a sobra
+                    lateMarked = true
+                }
             }
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
             if (holdKeys || session.holding) {
@@ -279,6 +276,7 @@ main() {
                             } else if (r == Feed.MARK && scanner.asksMore()) {
                                 // no meio de um bloco colado, o que se digita espera o bloco acabar
                                 lineWaits = false
+                                session.rescueAhead(late)
                                 holdKeys = session.onMore() && hasStart
                                 startBy = stNow() + 1000L
                                 i = i + 1L
@@ -310,14 +308,12 @@ main() {
                                 holdKeys = false
                                 promptEcho = ttyEchoes(child.master) && !ttyIsRaw(child.master)
                                 lineWaits = !session.editing
-                                if (lineWaits != lateMarked) {
-                                    // com uma linha esperando, o proximo prompt recolhe o que ela nao ler
-                                    if (lineWaits) {
-                                        saveFile(latePath, "")
-                                    } else {
-                                        unlink(latePath)
-                                    }
-                                    lateMarked = lineWaits
+                                if (lateMarked && !lineWaits) { // esperando, o proximo gancho recolhe a sobra
+                                    unlink(latePath)
+                                    lateMarked = false
+                                }
+                                if (!lineWaits) {
+                                    session.rescueAhead(late)
                                 }
                                 late = session.withoutHidden(late) // resto de uma senha: nao vai para a tela
                                 if (lineWaits) {
@@ -336,7 +332,7 @@ main() {
                                     session.releaseHeld()
                                     session.typedOut = false
                                     if (late.size > 0) {
-                                        var again = late
+                                        var again = session.asPasted(late)
                                         late = listOf<Int>()
                                         session.onKeys(KeyDecoder().decode(again))
                                     }
@@ -345,6 +341,7 @@ main() {
                                         session.ahead = listOf<Int>()
                                         session.onKeys(KeyDecoder().decode(again))
                                     }
+                                    session.gavePaste = false
                                     session.releasePaste()
                                     if (session.typedOut) {
                                         saveFile(latePath, "")
@@ -378,6 +375,12 @@ main() {
                         work = work + 4 + ((n / 16L) as Int)
                         if (session.tab.open) {
                             work = work + 8 // o F1 redesenha a tela inteira a cada tecla
+                        }
+                        if (hasStart && !session.editing && session.hasNext()) {
+                            // primeira linha de varias coladas: o que se digita agora espera o
+                            // comando comecar, para nao entrar no meio delas
+                            holdKeys = true
+                            startBy = stNow() + 1000L
                         }
                         if (session.typedOut && !lateMarked) {
                             saveFile(latePath, "") // veio texto depois do Enter: o gancho confere a sobra

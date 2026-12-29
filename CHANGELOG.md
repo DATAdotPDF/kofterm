@@ -7,8 +7,9 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 ### Security
 - TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
 - Text pasted at the prompt no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
-- When you typed a command that asks for a password while another command was still running, the password could reach the screen and the history. What you type while a program hides it now goes only to that program
+- When you typed a command that asks for a password while another command was still running, the password could reach the screen and the history. A line typed while the screen was hiding keys, and that the program did not read, is now thrown away. As in Bash, this does not cover a program that reads key by key, such as `read -s -n 4`
 - A command typed just before the prompt came back could still leak the answer you gave it, such as a password. KofTerm took the answer as a new command and saved it in the history. It now waits for Bash to finish that command. This covers hidden answers (`read -s`, `sudo`) and visible ones
+- More commands with a password in them stay out of the history and of contributions: `sudo mysql -pPASSWORD`, `curl -uname:password`, `curl --user=name:password` and `7z -pPASSWORD`, also after `&&`, `|`, `ssh` or `docker exec`, or with a TAB between words
 
 ### Fixed
 - What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command
@@ -23,12 +24,14 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - A prompt that shows the exit code through `PROMPT_COMMAND` now sees the real one, instead of always 0
 - Arrow keys and the other editing keys work while you continue a command on the next line (after `>`)
 - TAB no longer types a notice into the command line
+- With a slow `PROMPT_COMMAND`, a key typed before the prompt appeared could join the next pasted line and run with it
 - A corrupted history file no longer stops KofTerm from opening
 - The cursor no longer stops between a letter and its combining accent
 - An arrow key that arrives in two pieces, as over a slow SSH link, no longer types `[D`
 - KofTerm closed at once when the terminal did not say its size, as some tools that open a terminal do. It now starts with 24 lines by 80 columns
 - The F1 screen used a little more memory with each key you pressed
-- KofTerm got slower with each new command. After thousands of commands in one window, each key could take up to half a second, and text could arrive late. The grey suggestion now takes the same few milliseconds
+- KofTerm got slower with each new command. After thousands of commands in one window, each key could take up to half a second, and text could arrive late. The grey suggestion now takes a few milliseconds even after 5,000 different commands
+- KofTerm took longer to open the more commands you had in the history: more than 7 seconds with 3,000. It now takes about half a second, and about a third of a second with an empty history. Lines that look like passwords or keys are still removed, by the same rules
 - Memory grows much less in a long session. KofTerm now cleans up during pauses, before KOF asks the system for more
 - Listing files while you type no longer leaves a copy of each name in memory
 - `kofterm update` tells you to delete an old `SHA256SUMS` first. With an old one in the folder, the new package could be installed without being checked
@@ -39,7 +42,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ### Changed
 - `kofterm selftest` has 39 checks
-- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), or if a simple command gets slow by the end
+- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), if a simple command gets slow by the end, or if the grey suggestion is slow with 5,000 learned commands
 
 ## [0.9.3] - 28/12/2026
 

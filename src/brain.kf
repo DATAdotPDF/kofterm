@@ -69,6 +69,24 @@ class Brain {
         }
     }
 
+    // Os eventos gravados, sem as linhas cujo comando tem cara de segredo; se havia alguma, o
+    // arquivo e regravado sem elas.
+    List<String> readEvents() {
+        var all = loadLines(eventsPath)
+        var kept = listOf<String>()
+        var sep = tab()
+        for (var e in all) {
+            // o comando e o que vem depois do ultimo TAB: um recorte so por linha
+            if (!privateLine(e.substring(e.lastIndexOf(sep) + 1, e.length()))) {
+                kept.add(e)
+            }
+        }
+        if (kept.size != all.size) {
+            saveLines(eventsPath, kept)
+        }
+        return kept
+    }
+
     Boolean learning() {
         return backlogAt < backlog.size
     }

@@ -395,7 +395,8 @@ List<String> commandArgs() {
 // ao proximo comando (o readline trata isso; sem ele, e conosco). O KofTerm cria o arquivo
 // `lateFlag` quando manda teclas a um programa; com ele, o gancho
 // avisa o KofTerm ("?"), le tudo ate a resposta (o byte 30) e devolve o texto em hexadecimal
-// ("="). O KofTerm o digita de novo, na linha de comando.
+// ("="). O KofTerm o digita de novo, na linha de comando. Ele pergunta duas vezes: antes e depois do
+// PROMPT_COMMAND da pessoa, que pode ser lento; uma tecla digitada nele se juntaria a linha seguinte.
 String lateFlag(String dir, String token) {
     return windowFile(dir, token, "tarde")
 }
@@ -472,7 +473,7 @@ String shellRc(String dir, Boolean login, String token) {
         "    case \"${PROMPT_COMMAND-}\" in \"__kofterm_pre\n\"*) ;; *) PROMPT_COMMAND=\"__kofterm_pre\n${PROMPT_COMMAND-}\n\n__kofterm_prompt\" ;; esac\n" +
         "  fi\n" +
         "}\n" +
-        "__kofterm_prompt() { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; }\n" +
+        "__kofterm_prompt() { [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; }\n" +
         "__kofterm_hook\n" +
         extra
 }

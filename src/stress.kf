@@ -20,9 +20,14 @@ class Stress {
     static Int STEADY_ROUNDS = 16
     static Int STEADY_KB = 7000
     static Int STEADY_ROUND_KB = 60 // o que cada rodada guarda de verdade: histórico e aprendizado
-    // Um `echo` não pode ficar mais lento com o uso. Média dos comandos em sequência da última rodada:
-    // perto de 5 ms; em 29/12/2026, com a sugestão antiga e 5.600 comandos aprendidos, eram 300 ms.
+    // Um `echo` não pode ficar mais lento com o uso. Mediana dos comandos em sequência da última
+    // rodada, para uma pausa da máquina não reprovar. Em 29/12/2026, com 5.600 comandos aprendidos,
+    // eram 300 ms com a sugestão antiga e 3 ms com a nova.
     static Int ANSWER_MS = 150
+    // A sugestão roda a cada tecla. Medida direto no modelo, já cheio, para uma execução curta também
+    // pegar uma volta da lentidão.
+    static Int LEARNED = 5000
+    static Int KEY_MS = 30
     static Int MIN_ROUNDS = 4 // roda pelo menos estas, para a medida da memória valer
 }
 
@@ -32,7 +37,8 @@ class StressRun {
     Int serial = 0
     Int commands = 0
     Int slowest = 0
-    Int burstMs = 0 // média por comando em sequência, na última rodada
+    Int lastMs = 0
+    List<Int> burst = listOf<Int>() // tempo de cada comando em sequência, na última rodada
     String typed = "" // teclas sorteadas da rodada, para o relato de uma falha
     List<String> stages = listOf<String>()
     List<Int> grown = listOf<Int>() // KB ganhos em cada etapa, somados
@@ -61,9 +67,11 @@ class StressRun {
         serial = serial + 1
         commands = commands + 1
         var start = stNow()
+        var paused = s.paused
         s.send("echo r$((" + serial + "+0))z" + serial + "\r")
         var ok = s.expect("r" + serial + "z" + serial, ms)
-        var took = (stNow() - start) as Int
+        var took = ((stNow() - start) as Int) - (s.paused - paused)
+        lastMs = took
         if (ok && took > slowest) {
             slowest = took
         }
@@ -185,6 +193,44 @@ String stTail(String t) {
     return stVisible(out)
 }
 
+// O valor do meio (0 se a lista está vazia).
+Int stMedian(List<Int> values) {
+    var rest = listOf<Int>()
+    for (var v in values) {
+        rest.add(v)
+        var j = rest.size - 1
+        while (j > 0 && rest.get(j - 1) > v) {
+            rest.set(j, rest.get(j - 1))
+            j = j - 1
+        }
+        rest.set(j, v)
+    }
+    if (rest.size == 0) {
+        return 0
+    }
+    return rest.get(rest.size / 2)
+}
+
+// Quanto custa a sugestão de uma tecla quando a pessoa já usou muitos comandos diferentes.
+Int stSuggestMs() {
+    var m = Model()
+    var prev = ""
+    var i = 0
+    while (i < Stress.LEARNED) {
+        var line = "echo r$((" + i + "+0))z" + i
+        m.observe(prev, line, "git,home", 1)
+        prev = line
+        i = i + 1
+    }
+    var times = listOf<Int>()
+    for (var typed in listOf("e", "ec", "ech", "echo", "echo ", "echo r", "echo r$")) {
+        var start = stNow()
+        m.completeLine(typed, prev, "git,home")
+        times.add((stNow() - start) as Int)
+    }
+    return stMedian(times)
+}
+
 // Memória em uso pelo processo, em KB (0 se ele já fechou).
 Int stRssKb(Int pid) {
     var status = stReadProc("/proc/" + pid + "/status")
@@ -209,14 +255,14 @@ String stressRound(StressRun r, String exe, String home) {
     r.mark = stRssKb(s.p.pid)
     // comandos em sequência
     var i = 0
-    var start = stNow()
+    r.burst = listOf<Int>()
     while (i < Stress.BURST) {
         if (!r.answers(8000)) {
             return "comando " + (i + 1) + " da sequência sem resposta"
         }
+        r.burst.add(r.lastMs)
         i = i + 1
     }
-    r.burstMs = ((stNow() - start) as Int) / Stress.BURST
     r.stage("comandos simples")
     // teclas sorteadas
     i = 0
@@ -409,8 +455,16 @@ Int runStress(List<String> args) {
         g = g + 1
     }
     println("  resposta mais lenta: " + r.slowest + " ms")
+    if (r.s.paused > 0) {
+        println("  a máquina parou por " + r.s.paused + " ms no total, descontados das esperas")
+    }
     if (failure.length() == 0) {
-        rep.check(r.burstMs <= Stress.ANSWER_MS, "comando simples em " + r.burstMs + " ms no fim, o limite é " + Stress.ANSWER_MS, "comando simples em " + r.burstMs + " ms no fim, o limite é " + Stress.ANSWER_MS)
+        var typical = stMedian(r.burst)
+        var said = "comando simples em " + typical + " ms no fim, o limite é " + Stress.ANSWER_MS
+        rep.check(typical <= Stress.ANSWER_MS, said, said)
+        var perKey = stSuggestMs()
+        said = "sugestão em " + perKey + " ms por tecla com " + Stress.LEARNED + " comandos aprendidos, o limite é " + Stress.KEY_MS
+        rep.check(perKey <= Stress.KEY_MS, said, said)
         rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
         if (rounds >= Stress.STEADY_ROUNDS) {
             var half = rounds / 2

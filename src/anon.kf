@@ -147,6 +147,12 @@ class Anonymizer {
         if (isSecret(body)) {
             return "parece conter um segredo"
         }
+        // "antes => depois": o segundo comando tambem conta desde a primeira palavra
+        for (var half in anonSplit(body, " => ")) {
+            if (isSecret(half)) {
+                return "parece conter um segredo"
+            }
+        }
         if (kind == "F") {
             var f = parts.get(2)
             var ok = false
@@ -246,18 +252,143 @@ Boolean isOperator(String t) {
     return false
 }
 
+// Palavras que denunciam um segredo. Num campo, a lista e criada uma vez so: escrita dentro da funcao,
+// o KOF native recria as 18 Strings a cada linha do historico.
+class SecretHints {
+    static List<String> WORDS = listOf("password", "passwd=", "--pass", "pass=", "pwd=", "token", "secret",
+        "apikey", "api_key", "api-key", "authorization", "bearer", "private_key", "privatekey",
+        "sshpass", "aws_access", "aws_secret", "credential")
+}
+
+// Programas que recebem a senha colada em -p, e os que so rodam outro comando. Um espaco de cada
+// lado do nome, para procurar com contains sem criar listas.
+class SecretPrograms {
+    static String DB = " mysql mariadb mysqldump mysqladmin mysqlimport mysqlshow mysqlcheck mysqlslap mysqlbinlog mysqlpump mysqlsh mariadb-dump mariadb-admin mariadb-import mariadb-show mariadb-check mariadb-slap mariadb-binlog "
+    static String ZIP = " 7z 7za 7zr 7zz rar unrar "
+    static String SHELL = " sh bash dash zsh ksh su "
+    // programas que rodam outro, detalhados em runnerValues
+    static String RUN = " sudo doas ssh env timeout nice ionice watch xargs time stdbuf proxychains proxychains4 exec nohup command eval setsid "
+    // palavras do shell que vem antes de um comando
+    static String BEFORE = " if then elif else while until do ! { "
+}
+
+// Olhada rapida, sem criar nenhuma String: true so quando nenhuma das regras de secretLine que
+// olham palavra por palavra pode valer. Na duvida devolve false, e quem decide sao as regras.
+//   -u nome:senha          pede ":" e um "u" ou "U" depois de um "-" na mesma palavra (-sSu, --user)
+//   mysql/mariadb -pSENHA  pede "-p" e "sq" ou "ar"
+//   7z/rar -pSENHA         pede "-p" ou "-hp" e "7z" ou "ar"
+//   https://nome:senha@    pede ":", "/" e "@"
+//   chave longa            pede uma palavra de 24 posicoes com numero, sem "/" ou com "="
+//   TAB                    as regras separam a linha de novo por ele
+// Aspas e barras invertidas nao contam como letra anterior: -'p'X vale -pX.
+Boolean noSecretShape(String s) {
+    var n = s.length()
+    var colon = false
+    var slash = false
+    var at = false
+    var dash = false
+    var dashU = false
+    var dashP = false
+    var pName = false
+    // as duas letras anteriores, sem aspas nem barras invertidas
+    var before = 0
+    var before2 = 0
+    var quote = 0
+    // a palavra atual, separada como em anonTokens
+    var size = 0
+    var wordDigit = false
+    var wordSlash = false
+    var wordEq = false
+    var i = 0
+    while (i <= n) {
+        var c = 32
+        if (i < n) {
+            c = s.charAt(i) as Int
+        }
+        if (c == 9) {
+            return false
+        }
+        if (c >= 55296 && c <= 57343) {
+            // so o par inteiro de um emoji passa; metade solta fica para as regras
+            if (c > 56319 || i + 1 >= n) {
+                return false
+            }
+            var d = s.charAt(i + 1) as Int
+            if (d < 56320 || d > 57343) {
+                return false
+            }
+            size = size + 2
+            i = i + 1
+        } else if (c == 32 && (quote == 0 || i == n)) {
+            if (size >= 24 && wordDigit && (!wordSlash || wordEq)) {
+                return false
+            }
+            size = 0
+            wordDigit = false
+            wordSlash = false
+            wordEq = false
+        } else {
+            size = size + 1
+            if (quote != 0) {
+                if (c == quote) {
+                    quote = 0
+                }
+            } else if (c == 34 || c == 39) {
+                quote = c
+            }
+            if (c >= 48 && c <= 57) {
+                wordDigit = true
+            } else if (c == 47) {
+                slash = true
+                wordSlash = true
+            } else if (c == 61) {
+                wordEq = true
+            } else if (c == 58) {
+                colon = true
+            } else if (c == 64) {
+                at = true
+            }
+            if ((c == 113 && before == 115) || (c == 114 && before == 97) || (c == 122 && before == 55)) {
+                pName = true
+            } else if (c == 112 && (before == 45 || (before == 104 && before2 == 45))) {
+                dashP = true
+            } else if (dash && (c == 117 || c == 85)) {
+                dashU = true
+            }
+        }
+        if (c == 45) {
+            dash = true
+        } else if (c == 32 || c == 10 || shellBreak(c)) {
+            dash = false
+        }
+        if (c != 34 && c != 39 && c != 92) {
+            before2 = before
+            before = c
+        }
+        i = i + 1
+    }
+    return !(dashU && colon) && !(dashP && pName) && !(colon && slash && at)
+}
+
 // A linha tem cara de segredo (senha, token, chave)? `strict` é o critério das contribuições:
 // ali, qualquer "export X=..." também conta. No histórico local, "export PATH=..." fica.
 Boolean secretLine(String raw, Boolean strict) {
     var low = raw.toLowerCase()
-    for (var hint in listOf("password", "passwd=", "--pass", "pass=", "pwd=", "token", "secret",
-            "apikey", "api_key", "api-key", "authorization", "bearer", "private_key", "privatekey",
-            "sshpass", "aws_access", "aws_secret", "credential")) {
+    for (var hint in SecretHints.WORDS) {
         if (low.contains(hint)) {
             return true
         }
     }
-    var toks = anonTokens(raw)
+    if (!strict && noSecretShape(raw)) {
+        return false
+    }
+    // para o shell o TAB tambem separa palavras; a linha como veio continua valendo
+    return secretWords(anonTokens(raw), strict) || secretCommands(raw, 0) ||
+        (raw.contains("\t") && secretWords(anonTokens(raw.replace("\t", " ")), strict))
+}
+
+// Regras que olham palavra por palavra, em qualquer programa.
+Boolean secretWords(List<String> toks, Boolean strict) {
     if (strict && toks.size > 0 && toks.get(0) == "export") {
         for (var t in toks) {
             if (t.contains("=")) {
@@ -296,14 +427,297 @@ Boolean secretLine(String raw, Boolean strict) {
     return false
 }
 
+// Letra que termina a palavra no shell, fora o espaco, o TAB e a quebra de linha: ; | & ( ) < > `
+Boolean shellBreak(Int c) {
+    return c == 59 || c == 124 || c == 38 || c == 40 || c == 41 || c == 60 || c == 62 || c == 96
+}
+
+// Algum comando da linha leva a senha numa opcao? Separa como o shell: tira aspas e barras
+// invertidas, e cada ; | & ( ) ` ou quebra de linha comeca outro comando.
+Boolean secretCommands(String s, Int depth) {
+    if (depth > 5) {
+        return false
+    }
+    var words = listOf<String>()
+    var cur = ""
+    var open = false // ha uma palavra comecada, mesmo vazia ("")
+    var start = 0
+    var quote = 0
+    var n = s.length()
+    var i = 0
+    while (i <= n) {
+        var c = 10
+        if (i < n) {
+            c = s.charAt(i) as Int
+        }
+        if (i < n && c == 92 && quote != 39 && i + 1 < n) {
+            cur = cur + s.substring(start, i)
+            open = true
+            i = i + 1
+            start = i
+            if (s.charAt(i) as Int == 10) {
+                // a linha continua: vale um espaco
+                words.add(cur)
+                cur = ""
+                open = false
+                start = i + 1
+            }
+        } else if (i < n && quote != 0) {
+            if (c == quote) {
+                cur = cur + s.substring(start, i)
+                start = i + 1
+                quote = 0
+            }
+        } else if (c == 34 || c == 39) {
+            cur = cur + s.substring(start, i)
+            start = i + 1
+            open = true
+            quote = c
+        } else if (c == 32 || c == 9 || c == 10 || shellBreak(c)) {
+            if (open || i > start) {
+                cur = cur + s.substring(start, i)
+                words.add(cur)
+                // $(comando) entre aspas
+                var sub = cur.indexOf("$(")
+                if (sub >= 0 && secretCommands(cur.substring(sub + 2, cur.length()), depth + 1)) {
+                    return true
+                }
+                sub = cur.indexOf("`")
+                if (sub >= 0 && secretCommands(cur.substring(sub + 1, cur.length()), depth + 1)) {
+                    return true
+                }
+            }
+            cur = ""
+            open = false
+            start = i + 1
+            // < e > so separam palavras, e o & de 2>&1 e de &> faz parte deles
+            var same = c == 32 || c == 9 || c == 60 || c == 62
+            if (c == 38) {
+                same = (i > 0 && s.charAt(i - 1) as Int == 62) || (i + 1 < n && s.charAt(i + 1) as Int == 62)
+            }
+            if (!same) {
+                if (secretCommand(words, depth)) {
+                    return true
+                }
+                words = listOf<String>()
+            }
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// Opcoes de um programa que roda outro (sudo, env, ssh...) que usam a palavra seguinte.
+// "" quando nao e um deles; " " quando nenhuma opcao usa.
+String runnerValues(String name) {
+    if (!SecretPrograms.RUN.contains(" " + name + " ")) {
+        return ""
+    }
+    if (name == "sudo" || name == "doas") {
+        return " -u -g -h -p -C -T -U -D -R -r -t --user --group --host --prompt --chdir "
+    }
+    if (name == "ssh") {
+        return " -b -c -D -E -F -I -i -J -L -l -m -O -o -p -Q -R -S -W -w "
+    }
+    if (name == "env") {
+        return " -u -C --unset --chdir "
+    }
+    if (name == "timeout") {
+        return " -s -k --signal --kill-after "
+    }
+    if (name == "nice" || name == "ionice" || name == "watch") {
+        return " -n -c --adjustment --interval "
+    }
+    if (name == "xargs") {
+        return " -I -n -P -L -d -a -s -E "
+    }
+    if (name == "time") {
+        return " -f -o "
+    }
+    if (name == "stdbuf") {
+        return " -i -o -e "
+    }
+    if (name == "proxychains" || name == "proxychains4") {
+        return " -f "
+    }
+    if (name == "exec") {
+        return " -a "
+    }
+    return " "
+}
+
+// As palavras de um comando so, ja sem aspas. Acha o programa que roda de verdade, passando por
+// VAR=x, sudo, env, ssh e parecidos, e olha as opcoes dele.
+Boolean secretCommand(List<String> w, Int depth) {
+    // um comando sem opcao nenhuma so interessa se vier inteiro entre aspas
+    if (w.size == 0 || (w.size == 1 && !w.get(0).contains(" "))) {
+        return false
+    }
+    var values = " "
+    var skip = 0 // palavras que nao sao o comando: o servidor do ssh, o tempo do timeout
+    var docker = false
+    var i = 0
+    while (i < w.size) {
+        var t = w.get(i)
+        if (t.startsWith("-")) {
+            if (values.contains(" " + t + " ")) {
+                i = i + 1
+            }
+        } else if (skip > 0) {
+            skip = skip - 1
+        } else if (docker) {
+            // docker exec [opcoes] container comando
+            if (t == "exec") {
+                docker = false
+                skip = 1
+                values = " -e -u -w --env --user --workdir --env-file --index "
+            } else if (t != "compose" && t != "container") {
+                return false
+            }
+        } else if (t.contains(" ")) {
+            // o comando inteiro entre aspas: ssh servidor "mysql -pSENHA"
+            return secretCommands(t, depth + 1)
+        } else if (!SecretPrograms.BEFORE.contains(" " + t + " ") && (t.indexOf("=") <= 0 || anonBefore(t, "=").contains("/"))) {
+            var name = t.substring(t.lastIndexOf("/") + 1, t.length())
+            var run = runnerValues(name)
+            if (name == "docker" || name == "podman" || name == "docker-compose") {
+                docker = true
+                values = " -H -c -f -p --host --context --config --file --project-name "
+            } else if (name == "kubectl") {
+                // kubectl exec pod -- comando
+                while (i < w.size && w.get(i) != "--") {
+                    i = i + 1
+                }
+            } else if (run.length() > 0) {
+                values = run
+                if (name == "ssh" || name == "timeout") {
+                    skip = 1
+                }
+            } else {
+                return secretOptions(" " + name + " ", w, i + 1, depth)
+            }
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// As opcoes do programa `name` (com um espaco de cada lado), a partir da palavra `from`.
+Boolean secretOptions(String name, List<String> w, Int from, Int depth) {
+    var db = SecretPrograms.DB.contains(name)
+    var zip = SecretPrograms.ZIP.contains(name)
+    var shell = SecretPrograms.SHELL.contains(name)
+    var curl = name == " curl "
+    if (!db && !zip && !shell && !curl) {
+        return false
+    }
+    var i = from
+    while (i < w.size) {
+        var t = w.get(i)
+        var next = ""
+        if (i + 1 < w.size) {
+            next = w.get(i + 1)
+        }
+        // -p sozinho pede a senha na tela, e o -p- do unrar diz que nao ha senha
+        if ((db || zip) && t.startsWith("-p") && t.length() > 2 && (db || t != "-p-")) {
+            return true
+        }
+        if (zip && t.startsWith("-hp") && t.length() > 3) {
+            return true
+        }
+        // bash -c "comando", su -c "comando"
+        if (shell && t.startsWith("-") && !t.startsWith("--") && t.endsWith("c") && secretCommands(next, depth + 1)) {
+            return true
+        }
+        if (curl && t.startsWith("-") && hasLogin(curlLogin(t, next))) {
+            return true
+        }
+        i = i + 1
+    }
+    return false
+}
+
+// O valor de -u, --user, -U ou --proxy-user do curl, colado ou na palavra seguinte; "" se a opcao
+// for outra. -sSu ana:x junta opcoes, mas em -ou.txt o "u" ja e o nome do arquivo do -o.
+String curlLogin(String t, String next) {
+    if (t == "--user" || t == "--proxy-user") {
+        return next
+    }
+    if (t.startsWith("--")) {
+        if (t.startsWith("--user=") || t.startsWith("--proxy-user=")) {
+            return t.substring(t.indexOf("=") + 1, t.length())
+        }
+        return ""
+    }
+    var i = 1
+    while (i < t.length()) {
+        if (anonUnitIn(t, i, "uU")) {
+            if (i + 1 < t.length()) {
+                return t.substring(i + 1, t.length())
+            }
+            return next
+        }
+        // opcoes sem valor; qualquer outra letra fica com o resto da palavra
+        if (!anonUnitIn(t, i, "0123456789#:afgGiIjJklLMnNOpqRsSvZ")) {
+            return ""
+        }
+        i = i + 1
+    }
+    return ""
+}
+
+// nome:senha, com alguma coisa depois dos dois-pontos.
+Boolean hasLogin(String v) {
+    var at = v.indexOf(":")
+    return at >= 0 && at + 1 < v.length()
+}
+
 // Linha que não deve ser gravada no histórico nem ensinar o modelo: começa com espaço (a mesma
 // convenção do Bash, HISTCONTROL=ignorespace) ou tem cara de segredo.
 Boolean privateLine(String line) {
     return line.startsWith(" ") || secretLine(line, false)
 }
 
-// Separa a linha em palavras, mantendo juntos os trechos entre aspas.
+// Separa a linha em palavras, mantendo juntos os trechos entre aspas. Cada palavra e um recorte so;
+// uma linha com metade solta de um emoji (que o recorte perderia) vai letra por letra.
 List<String> anonTokens(String s) {
+    var out = listOf<String>()
+    var n = s.length()
+    var start = 0
+    var quote = 0
+    var i = 0
+    while (i < n) {
+        var c = s.charAt(i) as Int
+        if (c >= 55296 && c <= 57343) {
+            if (c > 56319 || i + 1 >= n) {
+                return anonTokensByLetter(s)
+            }
+            var d = s.charAt(i + 1) as Int
+            if (d < 56320 || d > 57343) {
+                return anonTokensByLetter(s)
+            }
+            i = i + 1
+        } else if (quote != 0) {
+            if (c == quote) {
+                quote = 0
+            }
+        } else if (c == 34 || c == 39) {
+            quote = c
+        } else if (c == 32) {
+            if (i > start) {
+                out.add(s.substring(start, i))
+            }
+            start = i + 1
+        }
+        i = i + 1
+    }
+    if (n > start) {
+        out.add(s.substring(start, n))
+    }
+    return out
+}
+
+List<String> anonTokensByLetter(String s) {
     var out = listOf<String>()
     var cur = ""
     var quote = ""
@@ -521,6 +935,90 @@ test "segredos descartam a linha inteira" {
     assert(a.line("curl -H \"Authorization: Bearer xyz\" https://x.com") == "", "authorization")
     assert(a.line("echo a8f5f167f44f4964e6c998dee827110c") == "", "hash/chave")
     assert(a.line("git push origin main") == "git push origin main", "comum passa")
+}
+
+// A olhada rapida so pode dispensar uma linha que as regras tambem dispensariam.
+test "a olhada rapida nao deixa passar segredo" {
+    var key = "a8f5f167f44f4964e6c998de" // 24 letras e numeros
+    for (var l in listOf("mysql -pS3nha", "mariadb banco -pS3nha", "curl -u ana:123 x.com", "curl --user ana:123 x.com",
+            "git clone https://ana:123@x.com/y", "echo " + key, "x=" + key, "abre /tmp/a=" + key, "echo \"" + key + "\"",
+            "echo 'um " + key + "'", "echo 'sem fim " + key, "sudo mysql -'p'S3nha", "curl -sS\"u\" ana:123 x.com", "é 😀 " + key, "\"mysql\" -p'a b1' " + key)) {
+        assert(!noSecretShape(l), "olha melhor")
+        assert(privateLine(l), "segredo")
+    }
+    for (var l in gluedSecrets()) {
+        // sshpass sai antes, pela lista de palavras
+        assert(showIf(noSecretShape(l) && !l.startsWith("sshpass"), l), "olha melhor")
+    }
+    for (var l in listOf("", " ", "ls -la", "cd /usr/share/doc/python3.12/exemplos1", "echo r$((12+0))z12",
+            "git clone https://github.com/DATAdotPDF/kofterm2", "echo 😀😀 ação", "echo 'a b c d e f g h i j k l m n'")) {
+        assert(noSecretShape(l) && !secretLine(l, false), "comum")
+    }
+}
+
+// Mostra a linha que falhou: a mensagem do assert so aceita texto fixo.
+Boolean showIf(Boolean failed, String l) {
+    if (failed) {
+        println(l)
+    }
+    return !failed
+}
+
+// Senhas coladas numa opcao, em comandos com outros na frente.
+List<String> gluedSecrets() {
+    return listOf("sudo mysql -u root -pS3nha", "curl -uana:s3nha x.com", "curl -u\tana:s3nha x.com", "curl --user=ana:s3nha x.com",
+        "/usr/bin/mysql -pS3nha", "mysqldump -u root -pS3nha loja", "mysqladmin -pS3nha status", "mariadb-dump -pS3nha loja",
+        "env LANG=C mysql -pS3nha", "LANG=C mysql -pS3nha", "cat a.sql | mysql -pS3nha", "cd x && mysql -pS3nha", "ls;mysql -pS3nha",
+        "sudo -u root -- mysql -pS3nha", "timeout 5 mysql -pS3nha", "mysql\t-pS3nha", "sudo mysql '-pS3 nha'", "sudo mysql -p'S3nha'",
+        "sudo mysql -\"p\"S3nha", "sudo my\\sql -pS3nha", "x=$(mysql -pS3nha -e 1)", "echo \"$(mysql -pS3nha)\"", "echo `mysql -pS3nha`",
+        "bash -c \"mysql -pS3nha\"", "ssh ana@lab 'cd x && mysql -pS3nha'", "ssh lab mysql -pS3nha", "docker exec -it loja mysql -pS3nha",
+        "docker compose exec db mysql -pS3nha", "kubectl exec -it loja -- mysql -pS3nha", "if true; then mysql -pS3nha; fi",
+        "make 2>&1 | mysql -pS3nha", "sshpass -pS3nha ssh lab", "7z x -pS3nha a.7z", "unrar x -pS3nha a.rar", "rar a -hpS3nha a.rar x",
+        "curl -u 'ana:s3 nha' x.com", "curl -u'ana:s3nha' x.com", "curl \"-uana:s3nha\" x.com", "curl --user='ana:s3nha' x.com",
+        "curl -sSu ana:s3nha x.com", "curl -sSuana:s3nha x.com", "curl -U ana:s3nha x.com", "curl --proxy-user ana:s3nha x.com",
+        "sudo curl -uana:s3nha x.com", "/usr/bin/curl -uana:s3nha x.com", "ls | curl -T- -uana:s3nha x.com",
+        "cp /tmp/a\ta8f5f167f44f4964e6c998de", "cat /tmp/a\thttps://x.com\thttps://ana:s3nha@x.com")
+}
+
+test "senha colada na opcao fica fora do historico" {
+    var a = sampleAnon()
+    for (var l in gluedSecrets()) {
+        assert(showIf(!privateLine(l), l), "historico")
+        assert(showIf(!secretLine(l, true) || a.line(l) != "", l), "contribuicao")
+    }
+    assert(a.check("L 3 sudo mysql -pS3nha") == "parece conter um segredo", "validador")
+    assert(a.check("L 3 sudo mysql -u <ARG> -pS3nha") == "parece conter um segredo", "validador, com marcador antes")
+    assert(a.check("T 3 git push => mysql -pS3nha") == "parece conter um segredo", "validador, segundo comando")
+    assert(a.check("T 3 git push => sudo mysql -u <ARG> -p") == "", "validador, sem senha")
+}
+
+test "opcoes parecidas, sem senha, continuam no historico" {
+    for (var l in listOf("mkdir -p a/b", "mkdir -pv mysql", "sudo mkdir mysql -pv", "ssh -p 22 ana@lab", "ssh -p2222 mysql", "ssh mysql -p2222",
+            "docker run -p 80:80 nginx", "docker run --name mysql -p3306:3306 mysql:8", "sudo docker run -p80:80 mysql", "nmap -p1-1000 10.0.0.1",
+            "nmap -p3306 mysql", "cp -pr mysql bkp", "cd mysql && cp -pr a b", "curl -u ana x.com", "curl -uana https://x.com:8080/a",
+            "curl -u ana https://x.com", "curl --user ana https://x.com", "curl --user=ana https://x.com", "curl -ou.txt https://x.com",
+            "curl -sSu ana https://x.com", "curl -uana: https://x.com", "curl -H 'X-Hub: 1' x.com", "sudo mysql -u root -p", "sudo mysql -p loja",
+            "sudo mysql -p<a.sql", "mysqldump -u root -p loja > a.sql", "sudo mysql -u root -P3306 -p", "docker run --user=1000:1000 x",
+            "docker exec -it mysql ls -pX", "apt install mysql-server -y", "sudo -u mysql ls -p", "7z x -p a.7z", "unrar x -p- a.rar",
+            "tar -pxf a.tar", "rsync -pr a lab:b", "echo mysql; ls -pq", "grep -u 'a' x:y", "ps -u ana", "sort -u a|grep b:c", "git push -u origin main:main")) {
+        assert(showIf(privateLine(l), l), "comum")
+    }
+}
+
+test "as palavras sao recortes da linha" {
+    var t = anonTokens("  git  commit -m \"a  'b\"c 'é 😀' fim")
+    assert(t.size == 6 && t.get(0) == "git" && t.get(2) == "-m", "espacos repetidos")
+    assert(t.get(3) == "\"a  'b\"c" && t.get(4) == "'é 😀'" && t.get(5) == "fim", "aspas")
+    for (var l in listOf("", "   ", "a", " a ", "'a b' c\"d e\"", "sem 'fim aqui ", "é 😀b 😀", "tab\ta  b")) {
+        var x = anonTokens(l)
+        var y = anonTokensByLetter(l)
+        assert(x.size == y.size, "quantidade")
+        var i = 0
+        while (i < x.size) {
+            assert(x.get(i) == y.get(i), "palavra")
+            i = i + 1
+        }
+    }
 }
 
 test "o validador aceita o que o anonimizador produz" {
