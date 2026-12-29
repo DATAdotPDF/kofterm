@@ -454,14 +454,16 @@ String shellRc(String dir, Boolean login, String token) {
         "__kofterm_mark='" + esc + "]7770;" + token + ";$__kofterm_s;$EUID;$PWD" + bel + "'\n" +
         "__kofterm_more='" + esc + "]7770;" + token + ";+" + bel + "'\n" +
         "__kofterm_start='" + esc + "]7770;" + token + ";x" + bel + "'\n" +
+        // fora da funcao: `set` e `declare -f` mostram o corpo dela, e o pedido escrito ali seria atendido
+        "__kofterm_osc='" + esc + "]7770;" + token + "'\n" +
         "__kofterm_late() {\n" +
         "  local x= c= b i LC_ALL=C\n" +
-        "  IFS= read -rs -t 2 -d '\u001e' -p '" + esc + "]7770;" + token + ";?" + bel + "' x\n" +
+        "  IFS= read -rs -t 2 -d '\u001e' -p \"$__kofterm_osc;?" + bel + "\" x\n" +
         "  for ((i = 0; i < ${#x}; i++)); do\n" +
         "    printf -v b %d \"'${x:i:1}\"; printf -v b %02x $((b & 255)); c+=$b\n" +
-        "    if [ ${#c} -ge 2000 ]; then printf %s '" + esc + "]7770;" + token + ";='\"$c\"'" + bel + "' >&2; c=; fi\n" +
+        "    if [ ${#c} -ge 2000 ]; then printf %s \"$__kofterm_osc;=$c" + bel + "\" >&2; c=; fi\n" +
         "  done\n" +
-        "  [ -z \"$c\" ] || printf %s '" + esc + "]7770;" + token + ";='\"$c\"'" + bel + "' >&2\n" +
+        "  [ -z \"$c\" ] || printf %s \"$__kofterm_osc;=$c" + bel + "\" >&2\n" +
         "}\n" +
         "__kofterm_pre() { __kofterm_s=$?; [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; printf %s '" + esc + "(B\u000f' >&2\n" +
         "  [ $__kofterm_s = 0 ] || [[ $- == *e* ]] || [ -n \"$(trap -p ERR)\" ] || return $__kofterm_s\n" +

@@ -1373,14 +1373,17 @@ class Session {
     giveUp() {
         var line = ed.line
         if (tab.open) {
+            tab.open = false // senao a saida do programa nao aparece
             closeTab()
         }
         editing = false
         ed.clear()
         render()
         syncPaste()
-        if (line.length() > 0) {
-            sendText(line.replace("\n", "\r"))
+        if (line.contains("\n")) {
+            draftAfterClear = line // colada, sem Enter: nada dela pode rodar; volta no prompt
+        } else if (line.length() > 0) {
+            sendText(line)
         }
     }
 

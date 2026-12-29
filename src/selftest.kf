@@ -514,6 +514,47 @@ Int runSelftest() {
     s.finish()
     unlink(rcFile)
 
+    // 4e. `set` mostra as funções do bash, com o pedido de sobras dentro: ele não pode ser atendido
+    saveFile(rcFile, "")
+    s = stStart(exe, home)
+    s.settle(800)
+    s.send("set\r")
+    s.settle(1000)
+    s.send("echo SET_$((40+17))\r")
+    rep.check(s.expect("SET_57", 5000), "comando depois de set", "sobrou um byte no terminal")
+    s.settle(600)
+    // 4f. outro programa toma o teclado com texto colado, sem Enter: nada dele roda
+    var taker = "(trap '' TTOU; sleep 1; stty -echo) &\r"
+    s.send(taker)
+    s.settle(300)
+    s.send("\u001b[200~echo COLE_$((40+19))\necho fim\u001b[201~")
+    s.settle(1500)
+    s.out = ""
+    s.send(" ")
+    s.settle(1000)
+    var ran = s.out.contains("COLE_59")
+    s.send("\u0003")
+    s.settle(600)
+    s.send("\u0003stty echo\r")
+    s.settle(800)
+    s.send("echo VIVO_$((40+20))\r")
+    rep.check(!ran && s.expect("VIVO_60", 5000) && !s.out.contains("COLE_59"), "texto colado quando um programa toma o teclado", "rodou sem Enter, ou a janela parou")
+    s.settle(600)
+    // 4g. o mesmo com o F1 aberto: a aba fecha e a saída aparece
+    s.send(taker)
+    s.settle(300)
+    s.send("\u001bOP")
+    s.settle(1500)
+    s.out = ""
+    s.send("echo ABA_$((40+18))\r")
+    rep.check(s.expect("ABA_58", 5000), "F1 aberto quando um programa toma o teclado", "a saída não apareceu")
+    s.settle(500)
+    s.send("stty echo\r")
+    s.settle(800)
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+
     // 5 a 12 numa sessão só
     s = stStart(exe, home)
     // 4c. desenho de linhas que ficou ligado (ESC ( 0 e SO, em base64) não estraga o prompt

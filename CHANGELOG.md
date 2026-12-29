@@ -25,6 +25,8 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Arrow keys and the other editing keys work while you continue a command on the next line (after `>`)
 - TAB no longer types a notice into the command line
 - With a slow `PROMPT_COMMAND`, a key typed before the prompt appeared could join the next pasted line and run with it
+- After `set` or `declare -f`, the next command failed with `command not found`, because of a stray character
+- When a program took the keyboard while the F1 screen was open, its output did not appear
 - A corrupted history file no longer stops KofTerm from opening
 - The cursor no longer stops between a letter and its combining accent
 - An arrow key that arrives in two pieces, as over a slow SSH link, no longer types `[D`
@@ -41,7 +43,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Page Down in the F1 details no longer causes an error in a window with only two lines
 
 ### Changed
-- `kofterm selftest` has 39 checks
+- `kofterm selftest` has 42 checks
 - `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), if a simple command gets slow by the end, or if the grey suggestion is slow with 5,000 learned commands
 
 ## [0.9.3] - 28/12/2026
