@@ -2,7 +2,9 @@
 
 All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
-## [Unreleased]
+## [0.9.4] - 29/12/2026
+
+Please update from 0.9.3: a password typed as the answer to a command could be saved in the KofTerm history, when that command was typed before the prompt came back. This is fixed. Pasted text also no longer runs by itself, the grey suggestion stays fast after thousands of commands, and long sessions use much less memory.
 
 ### Security
 - TAB now escapes special characters in file names, as Bash does. Before, a file called `x;reboot` or `x$(reboot)` would run part of its own name when you pressed Enter. Names with line breaks or control characters are left out
@@ -46,7 +48,12 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ### Changed
 - `kofterm selftest` has 46 checks
-- `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), if a simple command gets slow by the end, or if the grey suggestion is slow with 5,000 learned commands
+- `kofterm stress` fails if memory grows more than expected in the second half of the run (from 16 rounds, about 6 minutes), if a simple command gets slow by the end, or if the grey suggestion is slow with 5,000 learned commands
+
+### Known issues
+- Updating removes saved lines that look like passwords, but not a password saved alone on its line: KofTerm cannot tell it from a command. If you typed passwords in 0.9.3 or earlier, look in `~/.local/share/kofterm/history` and `~/.local/share/kofterm/events`
+- Bash keeps its own history in `~/.bash_history`, and KofTerm does not filter it
+- Memory still grows a little with each new command KofTerm learns. In a two-hour stress test with about 20,000 commands, it went from 22 MB to 97 MB, and the answers got slower. Closing and opening KofTerm frees most of it
 
 ## [0.9.3] - 28/12/2026
 

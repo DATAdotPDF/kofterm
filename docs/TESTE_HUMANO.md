@@ -1,4 +1,4 @@
-# Roteiro de teste humano — KofTerm 0.9.3
+# Roteiro de teste humano — KofTerm 0.9.4
 
 Roteiro completo para uma **pessoa de verdade, numa janela de terminal de verdade**, conferir
 cada funcionalidade do KofTerm como um aluno usaria. Cada passo diz o que fazer e o que deve
@@ -33,9 +33,9 @@ script -q -I /tmp/kt-in.log -O /tmp/kt-out.log -c kofterm
 
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
-| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.3 instalado" | |
-| 0.2 ★ | `kofterm version` | `KofTerm 0.9.3` | |
-| 0.3 | `kofterm doctor` | `indice: 148 entradas`, pasta de dados `(pasta 0700, arquivos 0600)`, `bash: true` | |
+| 0.1 ★ | O `install.sh` termina | Mensagem "KofTerm 0.9.4 instalado" | |
+| 0.2 ★ | `kofterm version` | `KofTerm 0.9.4` | |
+| 0.3 | `kofterm doctor` | `indice: 150 entradas`, pasta de dados `(pasta 0700, arquivos 0600)`, `bash: true` | |
 | 0.4 | `kofterm help` | Lista os subcomandos e as teclas | |
 | 0.5 | `kofterm --qualquer-coisa` | Mostra a ajuda; nada quebra | |
 
@@ -257,7 +257,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
 | M.1 | Digite rápido uma linha longa e um `?` longo | Sem atraso perceptível entre tecla e tela | |
-| M.2 | `grep VmRSS /proc/$PPID/status` | Anote o valor (esperado: perto de 8 MB) | |
+| M.2 | `grep VmRSS /proc/$PPID/status` | Anote o valor (esperado: cerca de 8 MB ao abrir; sobe um pouco com cada comando novo que ele aprende) | |
 | M.3 | Deixe o `top` rodando 3 minutos, saia e repita o M.2 | Quase o mesmo valor (sem vazamento) | |
 | M.4 | `yes \| head -200000` | Termina em poucos segundos e o KofTerm continua respondendo | |
 
@@ -268,7 +268,7 @@ coluna. Nada é instalado sem você apertar Enter.
 | N.1 ★ | `exit` | A tela de **antes** de abrir o KofTerm volta (como no vim) | |
 | N.2 | Feche a janela com o KofTerm aberto; abra outra e rode `stty -a \| head -3` | Nada estranho; `pgrep -a kofterm` não mostra processos esquecidos | |
 | N.3 | No terminal de fora: `kofterm < /dev/null` | Mensagem "a entrada padrão não é um terminal", sem travar | |
-| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "34 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
+| N.4 ★ | No terminal de fora: `kofterm selftest` | Cerca de 1 min de linhas `ok`, termina com "46 ok, 0 falharam"; nenhuma pasta `/tmp/kofterm-selftest-*` fica para trás | |
 | N.5 | Num KofTerm aberto **depois** de instalar a 0.7 (feche e abra de novo): `printf '\033]7770;0;1000;/tmp\007'; read -r x`, digite `teste456` e Enter; depois `grep -cx teste456 ~/.local/share/kofterm/history` | O `read` termina normalmente e o grep mostra `0` (um marcador falso não captura o que você digita). O `-x` conta só linhas iguais a `teste456`, não a própria linha do grep | |
 
 ## P. Instalação (opcional, no fim)
@@ -334,9 +334,27 @@ coluna. Nada é instalado sem você apertar Enter.
 
 | # | Fazer | Deve acontecer | Resultado |
 |---|---|---|---|
-| V.1 ★ | No terminal de fora: `kofterm stress 1` | Em pouco mais de 1 min termina com "3 ok, 0 falharam" | |
+| V.1 ★ | No terminal de fora: `kofterm stress 1` | Em pouco mais de 1 min termina com "5 ok, 0 falharam" | |
 | V.2 | Escreva `abc`, aperte Ctrl+C e digite `echo oi` bem depressa, com Enter | Aparece `oi`, sem perder letra | |
 | V.3 | Rode `seq 1 20000` e mude o tamanho da janela várias vezes | A janela continua respondendo | |
+
+## W. Correções da 0.9.4
+
+Use só a senha falsa dos passos, nunca uma senha sua.
+
+| # | Fazer | Deve acontecer | Resultado |
+|---|---|---|---|
+| W.1 ★ | Rode `sleep 3` e, antes de o prompt voltar, digite `read -s x` e Enter. Espere o `sleep` acabar, digite `teste789` e Enter | `teste789` não aparece na tela | |
+| W.2 ★ | `grep -cx teste789 ~/.local/share/kofterm/history` | `0`: a resposta não foi gravada | |
+| W.3 | Rode `mysql -pteste123` (não precisa ter o mysql) e depois `tail -3 ~/.local/share/kofterm/history` | A linha com a senha falsa não aparece | |
+| W.4 ★ | Copie duas linhas de uma vez (`echo um` e `echo dois`) e cole no prompt | As duas esperam na linha, separadas por `↵`; nada roda até o Enter. Depois do Enter, rodam uma por vez | |
+| W.5 ★ | Rode `sleep 3` e, enquanto espera, digite `echo oi` sem Enter | Quando o prompt volta, `echo oi` está na linha; Enter roda | |
+| W.6 | Rode `touch 'nota;echo oi'`; depois digite `ls nota` e aperte TAB | O nome entra como `nota\;echo\ oi`; com Enter, o `ls` mostra o arquivo e nada mais roda | |
+| W.7 | Digite `abc`, aperte Ctrl+L e, na mesma hora, digite `def` | A linha fica `abcdef` | |
+| W.8 | Rode `set` e depois `echo oi` | Aparece `oi`, sem "comando não encontrado" | |
+| W.9 | F1, desça na lista, Enter, Esc e Enter de novo | Abre o mesmo comando outra vez | |
+| W.10 ★ | Se você atualizou de uma versão antiga: ↑ algumas vezes e Ctrl+R | Os comandos de antes continuam lá | |
+| W.11 | No terminal de fora: `kofterm uninstall --help` | Mostra como usar e diz "Nada foi removido." | |
 
 ## Q. Impressões gerais (texto livre)
 

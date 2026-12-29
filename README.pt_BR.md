@@ -73,11 +73,11 @@ Precisa de Linux x86_64 (uma VM serve). O programa depende só da `libc` do sist
 ### Jeito mais fácil: baixar pronto
 
 1. Abra a página de [**Releases**](https://github.com/DATAdotPDF/kofterm/releases/latest). A versão mais nova aparece com o selo **Latest**.
-2. Em **Assets**, no fim do texto, clique em `kofterm-0.9.3-linux-x86_64.tar.gz` e depois em `SHA256SUMS`. Os dois vão para a sua pasta de downloads. Se já houver um `SHA256SUMS` antigo nela, apague antes: com ele, um pacote pode ser instalado sem ser conferido.
+2. Em **Assets**, no fim do texto, clique em `kofterm-0.9.4-linux-x86_64.tar.gz` e depois em `SHA256SUMS`. Os dois vão para a sua pasta de downloads. Se já houver um `SHA256SUMS` antigo nela, apague antes: com ele, um pacote pode ser instalado sem ser conferido.
 3. Abra o terminal, digite `cd ~/Downloads` e aperte Enter. Depois, cole o comando abaixo e aperte Enter. Ele confere o arquivo, abre o pacote e instala. Cada página de release traz esse comando com o número certo da versão.
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.3-linux-x86_64.tar.gz && ./kofterm-0.9.3-linux-x86_64/kofterm install
+sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.4-linux-x86_64.tar.gz && ./kofterm-0.9.4-linux-x86_64/kofterm install
 ```
 
 ### Pelo código, para quem usa git
@@ -136,7 +136,7 @@ Outros comandos: `kofterm doctor` confere a instalação, `kofterm uninstall` re
 
 | | |
 | --- | --- |
-| **Coluna do índice** | Enquanto você digita, a coluna à direita explica o comando, cada opção usada (`-ld` vira `-l` + `-d`), o `sudo` e os caminhos da linha (`/etc/shadow`). São 148 comandos e caminhos, escritos em português para quem está começando. **F1** abre a busca. |
+| **Coluna do índice** | Enquanto você digita, a coluna à direita explica o comando, cada opção usada (`-ld` vira `-l` + `-d`), o `sudo` e os caminhos da linha (`/etc/shadow`). São 150 comandos e caminhos, escritos em português para quem está começando. **F1** abre a busca. |
 | **Peça do seu jeito** | `? qual o gateway` sugere `ip r`; `? quanto espaço sobrou` sugere `df -h`. São 142 receitas revisadas por pessoas, com tolerância a acentos, sinônimos e erros de digitação. Ele nunca inventa comando. |
 | **Sugestão em cinza** | O resto da linha aparece em cinza, como no VS Code, e o **TAB** aceita. Ele aprende com o que você roda, só na sua máquina. |
 | **Lê o contexto** | "Permissão negada" sugere o mesmo comando com `sudo`; `gti status` vira `git status`; programa que falta vira `sudo apt install` com o pacote certo. |
@@ -157,7 +157,7 @@ O KofTerm vê o que você digita, por isso segue regras que não mudam:
 
 - **100% offline.** O programa não abre conexões de rede, e o CI recusa código de rede. Confira: dentro do KofTerm, `ls -l /proc/$PPID/fd | grep -c socket` mostra `0`.
 - **Nada roda sozinho.** Sugestões e receitas só preenchem a linha.
-- **Seus dados ficam com você,** em `~/.local/share/kofterm` (pasta 0700). Senhas do `sudo` não passam pelo editor; linhas com senha, token ou chave (e linhas começando com espaço) rodam, mas não são gravadas no histórico.
+- **Seus dados ficam com você,** em `~/.local/share/kofterm` (pasta 0700). Senhas do `sudo` não passam pelo editor. Linhas com cara de senha, token ou chave rodam, mas ficam fora do histórico do KofTerm. Nenhum filtro conhece todos os programas: para ter certeza, comece a linha com um espaço. O Bash guarda o próprio histórico em `~/.bash_history`, que o KofTerm não filtra.
 - **Estudo com ética.** Ferramentas de varredura e captura vêm com o aviso: só na sua rede de laboratório ou com autorização por escrito.
 - **Não instala nada.** Quando falta uma ferramenta, ele explica como instalar; a decisão é sua.
 
@@ -165,7 +165,7 @@ Detalhes e como relatar uma falha: [SECURITY.md](SECURITY.md).
 
 ## Feito em KOF
 
-O terminal, o emulador de tela, o modelo que aprende, o instalador e os 76 testes são escritos em [KOF](https://koflang.github.io), linguagem brasileira criada por Mel Santos. O que falta na linguagem vira uma biblioteca KOF paralela, nunca outra linguagem; a única fronteira é a libc do sistema. No caminho, quatro bugs do compilador foram encontrados e [reportados ao KOF](docs/KOF_FINDINGS.md). Memória estável em 7,9 MB.
+O terminal, o emulador de tela, o modelo que aprende, o instalador e os 119 testes unitários são escritos em [KOF](https://koflang.github.io), linguagem brasileira criada por Mel Santos. O que falta na linguagem vira uma biblioteca KOF paralela, nunca outra linguagem; a única fronteira é a libc do sistema. No caminho, oito problemas do compilador foram encontrados e [reportados ao KOF](docs/KOF_FINDINGS.md). O KofTerm abre usando cerca de 8 MB de memória.
 
 Como tudo foi construído, fase por fase: [docs/COMO_FOI_FEITO.md](docs/COMO_FOI_FEITO.md).
 
@@ -187,22 +187,21 @@ Guia completo: [CONTRIBUTING.md](CONTRIBUTING.md) · [Código de Conduta](CODE_O
 
 | Versão | O que entra |
 | --- | --- |
-| **0.7.x** | Correções do teste da 0.7.0 e mais receitas de redes |
 | **0.8.0**, achar coisas (feita) | Busca no histórico com Ctrl+R, lista de candidatos ao completar arquivos e a rodinha do mouse rolando a saída antiga |
-| **0.9.0**, para todo mundo (inglês feito) | Índice, telas e receitas em inglês (feito, `kofterm lang en`); na 0.9.x, emoji com a largura certa e aviso claro quando o terminal for estreito demais (feito) |
+| **0.9.x**, para todo mundo (feita) | Índice, telas e receitas em inglês (`kofterm lang en`), emoji com a largura certa, aviso claro quando o terminal for estreito demais e, na 0.9.4, mais cuidado com senhas e texto colado, e menos memória em sessões longas |
 | **1.0.0**, estável | Testado por outras pessoas em várias distribuições e terminais, sem limitação que atrapalhe, formatos de arquivo estáveis |
 | **Depois** | Um modelo neural pequeno em KOF puro (`kof-nn`) que entende pedidos mais soltos, sempre apontando para receitas reais |
 
 Como as versões são numeradas e os critérios da 1.0: [CONTRIBUTING, seção Versões](CONTRIBUTING.md#7-versões). Veja também o [CHANGELOG](CHANGELOG.md) e as [issues](https://github.com/DATAdotPDF/kofterm/issues).
 
-**Limitações conhecidas:** com a roda ligada, selecionar texto com o mouse pede Shift (ou F3 para desligar a roda); a saída antiga guarda as últimas 2.000 linhas; a coluna precisa que sobrem pelo menos 40 colunas para o Bash; numa janela com menos de 69 colunas a coluna se esconde e um aviso diz por quê.
+**Limitações conhecidas:** com a roda ligada, selecionar texto com o mouse pede Shift (ou F3 para desligar a roda); a saída antiga guarda as últimas 2.000 linhas; a coluna precisa que sobrem pelo menos 40 colunas para o Bash; numa janela com menos de 69 colunas a coluna se esconde e um aviso diz por quê; a memória cresce um pouco a cada comando novo que o KofTerm aprende, e fechar e abrir de novo libera a maior parte.
 
 ## Contribuidores
 
 Quem ajudou a construir o KofTerm, além do código: testes, receitas, explicações e ideias. Toda contribuição aceita entra aqui e no [CHANGELOG](CHANGELOG.md).
 
 - **Pedro D. Ferreira** ([@DATAdotPDF](https://github.com/DATAdotPDF)): autor e primeiro testador humano.
-- **Mariana** ([@marianabsctba](https://github.com/marianabsctba)): revisão técnica. Apontou a classificação de comandos perigosos pelo contexto, os testes de segurança do PTY e a proteção de segredos no histórico, que agora guiam a próxima versão de segurança.
+- **Mariana** ([@marianabsctba](https://github.com/marianabsctba)): revisão técnica. Apontou a classificação de comandos perigosos pelo contexto, os testes de segurança do PTY e a proteção de segredos no histórico, que guiaram as proteções que o KofTerm tem hoje.
 - **Você?** Veja [como ajudar](CONTRIBUTING.md). 💙
 
 ## Como foi feito (processo e auditoria)

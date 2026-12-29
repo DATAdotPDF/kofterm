@@ -163,7 +163,7 @@ The full, dated log is in [docs/JOURNAL.md](JOURNAL.md); KOF findings are in [do
 
 ## For developers
 
-**For developers.** Build and run from the repository without installing, and run the unit tests (76 tests, one file at a time):
+**For developers.** Build and run from the repository without installing, and run the unit tests (119 tests, one file at a time):
 
 ```bash
 kof build src --target native --output build/kofterm && ./build/kofterm/Default/Main

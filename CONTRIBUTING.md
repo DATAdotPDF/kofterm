@@ -176,9 +176,9 @@ entre versões.
 
 **Caminho até a 1.0** (o mesmo de "Próximos passos" no README):
 
-- **0.7.x:** correções do teste da 0.7.0 e receitas de redes.
+- **0.7.x (feita):** correções do teste da 0.7.0 e receitas de redes.
 - **0.8.0, achar coisas (feita):** busca no histórico com Ctrl+R, lista de candidatos ao completar arquivos e a rodinha do mouse rolando a saída antiga.
-- **0.9.0, para todo mundo (inglês feito):** índice, telas e receitas em inglês (`kofterm lang en`). Na 0.9.x: emoji com a largura certa e aviso claro quando o terminal for estreito demais (feito). É a candidata à 1.0.
+- **0.9.x, para todo mundo (feita):** índice, telas e receitas em inglês (`kofterm lang en`), emoji com a largura certa, aviso claro quando o terminal for estreito demais e, na 0.9.4, mais cuidado com senhas e texto colado, e menos memória em sessões longas. É a candidata à 1.0.
 - **1.0.0**, quando tudo isto for verdade:
   1. o [roteiro de teste](docs/TESTE_HUMANO.md) rodado por pelo menos 2 ou 3 pessoas além do autor, em mais de uma distribuição (Kali, Ubuntu, Debian) e de um terminal (QTerminal, GNOME Terminal, xterm, tmux);
   2. nenhuma limitação conhecida que atrapalhe o uso no dia a dia;

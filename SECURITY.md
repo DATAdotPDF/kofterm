@@ -12,7 +12,10 @@ privacidade são regras do projeto, não detalhes.
 - **Seus dados ficam com você**, em `~/.local/share/kofterm` (pasta 0700, arquivos 0600).
   Senhas digitadas em `sudo` não passam pelo editor do KofTerm e não são gravadas. Linhas com
   cara de segredo (senha, token, chave, `usuario:senha` numa URL) e linhas que começam com
-  espaço rodam normalmente, mas não vão para o histórico nem ensinam o modelo.
+  espaço rodam normalmente, mas não vão para o histórico do KofTerm nem ensinam o modelo.
+- **O filtro de senhas tem limites.** Ele não conhece todos os programas nem todos os jeitos de
+  escrever uma senha. Para ter certeza, comece a linha com um espaço. O Bash guarda o próprio
+  histórico em `~/.bash_history`, e o KofTerm não o filtra.
 - **Só o Bash do KofTerm fala com o KofTerm.** O marcador invisível que avisa "o prompt
   voltou" leva um token sorteado a cada início; uma saída qualquer (um arquivo, uma página, um
   programa pedindo senha) não consegue imitá-lo para capturar o que você digita.
@@ -21,6 +24,13 @@ privacidade são regras do projeto, não detalhes.
   a cada push.
 - **Contribuições anonimizadas.** `kofterm contribute --preview` mostra tudo antes de sair da
   máquina; caminhos, nomes, IPs, e-mails e segredos são removidos.
+
+## Se você usou a 0.9.3 ou uma versão anterior
+
+Uma senha digitada como resposta a um comando podia ir para o histórico do KofTerm. A 0.9.4 corrige
+isso e, ao abrir, tira as linhas antigas com cara de senha. Uma senha gravada sozinha na linha
+continua lá, porque parece um comando qualquer. Abra `~/.local/share/kofterm/history` e
+`~/.local/share/kofterm/events` num editor, apague as linhas com senha e troque as senhas que achar.
 
 ## Versões com suporte
 

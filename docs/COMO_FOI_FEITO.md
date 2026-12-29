@@ -165,7 +165,7 @@ O registro completo e datado está em [docs/JOURNAL.md](JOURNAL.md); os achados 
 
 ## Para quem desenvolve
 
-**Para quem desenvolve.** Compile e rode a partir do repositório sem instalar, e rode os testes unitários (76 testes, um arquivo por vez):
+**Para quem desenvolve.** Compile e rode a partir do repositório sem instalar, e rode os testes unitários (119 testes, um arquivo por vez):
 
 ```bash
 kof build src --target native --output build/kofterm && ./build/kofterm/Default/Main
