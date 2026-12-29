@@ -256,9 +256,17 @@ main() {
                                 }
                                 if (session.lateSecret) {
                                     session.lateSecret = false
+                                    session.cutLine = late.size > 0
                                     late = listOf<Int>() // resto de uma senha: nao vai para a tela
                                 }
-                                if (!session.runNext()) {
+                                if (session.runNext()) {
+                                    if (late.size > 0) {
+                                        saveFile(latePath, "")
+                                        lateMarked = true
+                                        session.giveBack(late)
+                                        late = listOf<Int>()
+                                    }
+                                } else {
                                     session.releaseHeld()
                                     session.typedOut = false
                                     if (late.size > 0) {
@@ -271,6 +279,7 @@ main() {
                                         session.ahead = listOf<Int>()
                                         session.onKeys(KeyDecoder().decode(again))
                                     }
+                                    session.releasePaste()
                                     if (session.typedOut) {
                                         saveFile(latePath, "")
                                         lateMarked = true

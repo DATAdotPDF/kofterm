@@ -513,6 +513,8 @@ class Session {
                 } else {
                     ghost = tr("  diga o que quer fazer, ex.: instalar o htop", "  say what you want to do, e.g. install htop")
                 }
+            } else if (ed.atEnd() && more && ed.line.contains(" ")) {
+                ghost = brain.completePath(cwd, pathToken(ed.line)) // so arquivos: nao e um comando novo
             } else if (ed.atEnd() && !more && !ed.line.contains("\n")) {
                 ghost = brain.suggest(ed.line, cwd, feats)
             }
@@ -1286,6 +1288,15 @@ class Session {
     // na mesma posicao em que ela estava desenhada.
     submit() {
         var line = ed.line
+        if (cutLine && trimmed(line).length() > 0) {
+            cutLine = false
+            ed.end()
+            notice = tr("O começo desta linha foi digitado sem aparecer na tela e se perdeu. Nada rodou. Confira a linha e aperte Enter de novo.",
+                "The start of this line was typed while the screen was hiding keys, and is lost. Nothing ran. Check the line and press Enter again.")
+            render()
+            return
+        }
+        cutLine = false
         // texto colado pode ter varias linhas: o limite do Linux e de cada uma. Um segredo em uma
         // delas, ou um espaco no comeco da primeira, deixa todas fora do historico
         var lines = splitOn(line, "\n")
@@ -1362,7 +1373,38 @@ class Session {
         }
     }
 
+    // Comeco de linha digitado sem eco (parecia senha) e jogado fora: o resto dela nao pode rodar
+    // sozinho, porque `echo rm x` viraria `rm x`. O primeiro Enter so avisa.
+    Boolean cutLine = false
+
+    // Texto colado no instante em que um comando comecava: espera a linha de comando, sem rodar.
+    Boolean holdPaste = false
+    List<Key> pasted = listOf<Key>()
+
+    releasePaste() {
+        if (pasted.size > 0 && editing) {
+            var ks = pasted
+            pasted = listOf<Key>()
+            onKeys(ks)
+        }
+    }
+
+    // O que sobrou no terminal volta para ele logo depois de uma linha colada: pode ser a resposta
+    // que ela espera. O que ela nao ler, o gancho devolve de novo.
+    giveBack(List<Int> bytes) {
+        var p = malloc((bytes.size + 1) as Long)
+        var i = 0
+        while (i < bytes.size) {
+            buffer.poke8(p + (i as Long), bytes.get(i))
+            i = i + 1
+        }
+        noteTyped(p, bytes.size as Long, false, true)
+        writeAll(master, p, bytes.size as Long)
+        free(p)
+    }
+
     dropQueue() {
+        pasted = listOf<Key>()
         queue = listOf<String>()
         queuePos = 0
     }
@@ -1402,7 +1444,7 @@ class Session {
                 if (b == 13 || b == 10) {
                     sentLines = true
                 }
-                if (!raw && (b == 3 || b == 26 || b == 28)) {
+                if ((b == 3 || b == 26 || b == 28) && ttySignals(master)) {
                     dropQueue() // Ctrl+C, Ctrl+Z: o resto do que foi colado nao roda
                 }
             } else if (!raw && !echo) {
@@ -1478,6 +1520,21 @@ class Session {
             var k = ks.get(i)
             if (k.kind == K.CHAR && k.code < 32 && (tab.open || searching)) {
                 k = Key(K.CHAR, 32) // fim de linha colado numa busca
+            }
+            if (k.kind == K.PASTE_START) {
+                holdPaste = !editing
+                i = i + 1
+                continue
+            }
+            if (k.kind == K.PASTE_END) {
+                holdPaste = false
+                i = i + 1
+                continue
+            }
+            if (holdPaste) {
+                pasted.add(k)
+                i = i + 1
+                continue
             }
             if (holding) {
                 held.add(k)
@@ -1619,6 +1676,7 @@ class Session {
         } else if (kind == K.DOWN) {
             ed.set(hist.next(ed.line))
         } else if (kind == K.CTRL_C) {
+            cutLine = false
             // o que foi cancelado fica na tela (sem sugestao) e o bash trata o ^C
             var line = shownLine()
             editing = false

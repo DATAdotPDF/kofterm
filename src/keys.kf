@@ -36,6 +36,8 @@ class K {
     static Int WHEEL_UP = 31
     static Int WHEEL_DOWN = 32
     static Int F3 = 33
+    static Int PASTE_START = 34 // o terminal avisa onde comeca e termina o texto colado
+    static Int PASTE_END = 35
 }
 
 // `code` e o codepoint Unicode quando kind == K.CHAR.
@@ -78,6 +80,7 @@ class KeyDecoder {
                     }
                     if (end > 1) {
                         pasting = false
+                        out.add(Key(K.PASTE_END, 0))
                         pasteBreaks = 0 // o fim de linha no fim do texto colado nao conta
                     }
                     i = i + end
@@ -286,6 +289,7 @@ class KeyDecoder {
                 pasting = true
                 pasteBreaks = 0
                 pasteCr = false
+                return Key(K.PASTE_START, 0)
             }
             if (params == "1" || params == "7") { return Key(K.HOME, 0) }
             if (params == "4" || params == "8") { return Key(K.END, 0) }
@@ -462,8 +466,8 @@ test "texto colado nao vira Enter nem TAB" {
             if (i < cut) { a.add(all.get(i)) } else { b.add(all.get(i)) }
             i = i + 1
         }
-        for (var k in d.decode(a)) { if (k.kind != K.IGNORE) { got = got + k.kind + ":" + k.code + " " } }
-        for (var k in d.decode(b)) { if (k.kind != K.IGNORE) { got = got + k.kind + ":" + k.code + " " } }
+        for (var k in d.decode(a)) { if (k.kind < K.PASTE_START) { got = got + k.kind + ":" + k.code + " " } }
+        for (var k in d.decode(b)) { if (k.kind < K.PASTE_START) { got = got + k.kind + ":" + k.code + " " } }
         assert(got == "1:97 1:9 1:98 1:10 1:99 2:0 ", "colar cortado em dois pedacos")
         cut = cut + 1
     }

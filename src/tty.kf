@@ -37,6 +37,14 @@ Boolean ttyEchoes(Int fd) {
     return on
 }
 
+// Ctrl+C e Ctrl+Z viram sinais neste terminal? (o vim desliga)
+Boolean ttySignals(Int fd) {
+    var t = malloc(Sys.TERMIOS_SIZE)
+    var on = tcgetattr(fd, t) == 0 && buffer.peek8(t + 12L) % 2 == 1 // c_lflag com ISIG
+    free(t)
+    return on
+}
+
 // Tira do terminal do bash a linha digitada pela metade (sem Enter) enquanto um comando rodava.
 // false: ha linhas inteiras esperando o bash, e ai nada e tirado.
 Boolean ttyDropPartial(Int master) {
