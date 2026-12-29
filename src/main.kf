@@ -173,6 +173,10 @@ main() {
             }
             if (!holdKeys) {
                 session.checkPaste()
+                if (session.typedOut && !lateMarked && !session.editing) {
+                    saveFile(latePath, "") // entregou texto colado: o gancho confere a sobra
+                    lateMarked = true
+                }
             }
             buffer.poke32(fds + 4L, Sys.POLLIN) // events=POLLIN, revents=0
             if (holdKeys || session.holding) {
@@ -258,6 +262,7 @@ main() {
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.asksMore()) {
                                 // no meio de um bloco colado, o que se digita espera o bloco acabar
+                                session.rescueAhead(late)
                                 holdKeys = session.onMore() && hasStart
                                 startBy = stNow() + 1000L
                                 i = i + 1L
@@ -278,13 +283,17 @@ main() {
                                 session.brain.outputTail = ringToString(tail, tailSize, tailPos, tailLen).toLowerCase()
                                 tailPos = 0L
                                 tailLen = 0L
+                                var ranAhead = session.sentLines
                                 session.onPrompt(scanner.status(), bytesToString(scanner.cwdBytes()), scanner.euid() == 0)
                                 holdKeys = false
-                                promptEcho = ttyEchoes(child.master) && !ttyIsRaw(child.master)
+                                // com linhas inteiras digitadas antes, o bash pode ja estar rodando a
+                                // proxima (um `read -s`): o eco desligado e dela, nao do prompt
+                                promptEcho = ranAhead || ttyEchoes(child.master) && !ttyIsRaw(child.master)
                                 if (lateMarked) {
                                     unlink(latePath)
                                     lateMarked = false
                                 }
+                                session.rescueAhead(late)
                                 late = session.withoutHidden(late) // resto de uma senha: nao vai para a tela
                                 if (session.runNext()) {
                                     // `late` so volta ao terminal quando o comando comecar: antes disso
@@ -296,7 +305,7 @@ main() {
                                     session.releaseHeld()
                                     session.typedOut = false
                                     if (late.size > 0) {
-                                        var again = late
+                                        var again = session.asPasted(late)
                                         late = listOf<Int>()
                                         session.onKeys(KeyDecoder().decode(again))
                                     }
@@ -305,6 +314,7 @@ main() {
                                         session.ahead = listOf<Int>()
                                         session.onKeys(KeyDecoder().decode(again))
                                     }
+                                    session.gavePaste = false
                                     session.releasePaste()
                                     if (session.typedOut) {
                                         saveFile(latePath, "")
@@ -338,6 +348,12 @@ main() {
                         work = work + 4 + ((n / 16L) as Int)
                         if (session.tab.open) {
                             work = work + 8 // o F1 redesenha a tela inteira a cada tecla
+                        }
+                        if (hasStart && !session.editing && session.hasNext()) {
+                            // primeira linha de varias coladas: o que se digita agora espera o
+                            // comando comecar, para nao entrar no meio delas
+                            holdKeys = true
+                            startBy = stNow() + 1000L
                         }
                         if (session.typedOut && !lateMarked) {
                             saveFile(latePath, "") // veio texto depois do Enter: o gancho confere a sobra

@@ -75,6 +75,9 @@ class StSession {
     Boolean reaped = false // o processo ja terminou e o pid nao e mais nosso
     StPty p = StPty(-1, -1)
     String out = ""
+    // Tempo em que a maquina inteira ficou parada (comum numa maquina virtual), em ms. So conta o
+    // atraso da propria espera com hora marcada: lentidao do KofTerm nunca entra aqui.
+    Int paused = 0
     Int cuts = 0 // quantas vezes o começo de `out` foi descartado
     Long buf = 0L
     Long fds = 0L
@@ -97,7 +100,12 @@ class StSession {
         var nsec = ((ms % 1000) * 1000000) as Long
         buffer.poke64(tmo, sec)
         buffer.poke64(tmo + 8L, nsec)
+        var began = stNow()
         var r = ppoll(fds, 1L, tmo, 0L)
+        var over = ((stNow() - began) as Int) - ms
+        if (over > 250) {
+            paused = paused + over
+        }
         if (r <= 0) {
             return true
         }
@@ -144,8 +152,9 @@ class StSession {
     // Espera `text` aparecer na saída; consome a saída até ali.
     Boolean expect(String text, Int ms) {
         var end = stNow() + (ms as Long)
+        var pausedBefore = paused
         var from = 0 // até aqui já foi procurado
-        while (stNow() < end) {
+        while (stNow() < end + ((paused - pausedBefore) as Long)) {
             var at = out.indexOf(text, from)
             if (at >= 0) {
                 out = out.substring(at + text.length(), out.length())
@@ -161,7 +170,7 @@ class StSession {
                 return out.indexOf(text) >= 0
             }
         }
-        return false
+        return out.indexOf(text) >= 0
     }
 
     // Espera os dois textos, em qualquer ordem (o KofTerm pode pedir o mouse no mesmo quadro
@@ -555,10 +564,13 @@ Int runSelftest() {
     s.settle(600)
     s.send("\u001b[200~true\nread -s P; echo SENHA_$((${#P}+40))\u001b[201~\r")
     s.settle(800)
+    s.out = ""
     s.send("abacaxi\r")
+    s.settle(800) // ate o prompt seguinte: uma sobra apareceria nele
+    var leaked = s.out.contains("abacaxi") // antes do expect, que descarta o que veio antes
     var gotPass = s.expect("SENHA_47", 5000)
-    s.settle(800) // o prompt seguinte: uma sobra apareceria nele
-    var leaked = s.out.contains("abacaxi")
+    s.settle(300)
+    leaked = leaked || s.out.contains("abacaxi")
     for (var f in listOf("history", "events")) {
         for (var h in loadLines(home + "/.local/share/kofterm/" + f)) {
             leaked = leaked || h.contains("abacaxi")
@@ -572,10 +584,12 @@ Int runSelftest() {
     s.settle(400)
     s.send("\t")
     s.settle(300)
+    s.out = ""
     s.send("\r")
-    var hole = s.expect("FURO_55", 1500)
+    s.settle(1000)
+    var hole = s.out.contains("FURO_55") || !s.out.contains("zq;echo") // o echo mostra o nome inteiro
     s.send("rm -f zq*; echo VIVO_$((40+16))\r")
-    rep.check(!hole && s.expect("VIVO_56", 5000), "TAB num nome de arquivo com ;", "o nome virou um comando")
+    rep.check(!hole && s.expect("VIVO_56", 5000), "TAB num nome de arquivo com ;", "o nome virou um comando, ou o TAB não o completou")
     // 9. nenhum socket de rede aberto
     var sockets = 0
     var d = opendir("/proc/" + s.p.pid + "/fd")
