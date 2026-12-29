@@ -115,12 +115,11 @@ p { max-width: 40em; }
 
 .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 24px; }
 .steps div { padding: 20px; border: 1px solid var(--line); border-top: 3px solid var(--accent); background: var(--bg-2); border-radius: 8px; }
-.steps i { font: 600 14px var(--sans); color: var(--accent); font-style: normal; }
+.steps i { font: 600 14px var(--sans); color: #8a4f08; font-style: normal; }
 .steps h3 { margin: 4px 0; }
 .steps p { margin: 0; color: var(--muted); font-size: 16px; }
-pre.code { position: relative; margin: 0; padding: 18px 20px; overflow-x: auto; background: var(--term-bg); color: var(--term-text); border-radius: 10px; font: 15px/1.7 var(--mono); }
-pre.code .pr { color: #e7a44a; user-select: none; }
-pre.code .cm { color: #8a95ab; }
+pre.code { position: relative; margin: 0; padding: 56px 20px 18px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--term-bg); color: var(--term-text); border-radius: 10px; font: 15px/1.7 var(--mono); }
+pre.code .pr { color: #8a4f08; user-select: none; }
 .copy { position: absolute; top: 10px; right: 10px; padding: 6px 12px; font-size: 14px; background: #f2ede1; color: #1f2633; border-color: #ddd5c3; }
 .contrib-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 26px; }
 
@@ -177,8 +176,8 @@ footer .credit { max-width: 42em; margin: 0 auto; color: var(--muted); font-size
         </div>
         <p class="small">Gratuito · GPLv3 · Linux x86_64 · offline</p>
         <dl class="facts">
-          <div><dt>148</dt><dd>comandos e caminhos<br>explicados</dd></div>
-          <div><dt>124</dt><dd>receitas em<br>português</dd></div>
+          <div><dt>150</dt><dd>comandos e caminhos<br>explicados</dd></div>
+          <div><dt>142</dt><dd>receitas em<br>português</dd></div>
           <div><dt>0</dt><dd>conexões<br>de rede</dd></div>
         </dl>
       </div>
@@ -296,14 +295,12 @@ ver ip resumido
         <h2>Três passos, <em>um terminal.</em></h2>
       </div>
       <div class="steps">
-        <div><i>01</i><h3>Clone</h3><p>Linux x86_64 com Bash.</p></div>
-        <div><i>02</i><h3>Instale</h3><p>O instalador verifica o KOF.</p></div>
-        <div><i>03</i><h3>Use</h3><p>Execute <code>kofterm</code>.</p></div>
+        <div><i>01</i><h3>Baixe</h3><p>Na página de <a href="https://github.com/DATAdotPDF/kofterm/releases/latest">Releases</a>, em Assets, baixe o arquivo <code>.tar.gz</code> e o <code>SHA256SUMS</code>, a lista que confere o download. Se já houver um <code>SHA256SUMS</code> antigo na pasta de downloads, apague antes. Não precisa de git.</p></div>
+        <div><i>02</i><h3>Instale</h3><p>Abra o terminal, digite <code>cd ~/Downloads</code> e aperte Enter. Copie o comando do <a href="./#instalar-comando">passo 3 da página principal</a>, cole e aperte Enter.</p></div>
+        <div><i>03</i><h3>Use</h3><p>Digite <code>kofterm</code>. Se aparecer "comando não encontrado", digite <code>~/.local/bin/kofterm</code>. Depois de sair da sua conta no computador e entrar de novo, deve bastar <code>kofterm</code>.</p></div>
       </div>
-<pre class="code"><button class="btn copy" type="button" data-copy>copiar</button><span class="pr">$ </span>git clone https://github.com/DATAdotPDF/kofterm
-<span class="pr">$ </span>cd kofterm &amp;&amp; ./install.sh
-<span class="pr">$ </span>kofterm
-<span class="cm"># sem o KOF: baixe a release pronta em github.com/DATAdotPDF/kofterm/releases</span></pre>
+<p style="margin:0 0 12px">Se você usa git, também pode instalar pelo código:</p>
+<pre class="code"><button class="btn copy" type="button" data-copy>copiar</button><span class="pr">$ </span>git clone https://github.com/DATAdotPDF/kofterm.git &amp;&amp; cd kofterm &amp;&amp; ./install.sh</pre>
     </div>
   </section>
 

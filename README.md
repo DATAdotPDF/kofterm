@@ -73,8 +73,8 @@ You need Linux x86_64 (a VM is fine). The program only depends on the system `li
 ### Easiest way: download it ready to use
 
 1. Open the [**Releases**](https://github.com/DATAdotPDF/kofterm/releases/latest) page. The newest version has the **Latest** label.
-2. Under **Assets**, at the end of the text, click `kofterm-0.9.3-linux-x86_64.tar.gz` and then `SHA256SUMS`. Both go to your downloads folder.
-3. Open a terminal, go to that folder with `cd ~/Downloads` and paste the command below. It checks the file, unpacks it and installs it. Each release page has this command with the right version number.
+2. Under **Assets**, at the end of the text, click `kofterm-0.9.3-linux-x86_64.tar.gz` and then `SHA256SUMS`. Both go to your downloads folder. If it already has an old `SHA256SUMS`, delete that one first: with it, a package can be installed without being checked.
+3. Open a terminal, type `cd ~/Downloads` and press Enter. Then paste the command below and press Enter. It checks the file, unpacks it and installs it. Each release page has this command with the right version number.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.3-linux-x86_64.tar.gz && ./kofterm-0.9.3-linux-x86_64/kofterm install
@@ -95,6 +95,8 @@ After either way of installing:
 ```bash
 kofterm
 ```
+
+If you see "command not found", type `~/.local/bin/kofterm`. After you log out of your computer account and log in again, `kofterm` alone should be enough.
 
 ### Update
 

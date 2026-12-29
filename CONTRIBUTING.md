@@ -190,6 +190,17 @@ entre versões.
 Toda versão sai com tag assinada, entrada no [CHANGELOG](CHANGELOG.md), CI verde (testes
 unitários e `kofterm selftest`) e o pacote `kofterm-X.Y.Z-linux-x86_64.tar.gz` com `SHA256SUMS`.
 
+**Onde trocar o número da versão a cada release:**
+
+- [ ] `src/cli.kf` (`NUMBER`), `CITATION.cff` (número e data), `CHANGELOG.md` e `docs/TESTE_HUMANO.md`.
+- [ ] `README.md` e `README.pt_BR.md`: o nome do arquivo no passo 2 e o comando do passo 3.
+- [ ] `site/index.html`: só o comando do passo 3 em "Jeito mais fácil: baixar pronto". Ele deve ser igual ao dos READMEs. Envie essa mudança para a `main` junto com a publicação da release, não antes: o site é publicado sozinho a cada envio, e o comando novo só funciona com os arquivos já disponíveis. Os links do site usam `releases/latest` e não mudam.
+- [ ] `.github/workflows/distros.yml`: `v=`, depois que os arquivos da release estiverem publicados.
+- [ ] O comando de instalação no texto da release.
+
+Para conferir, procure o número antigo com `git grep -nF "X.Y.Z"` (com a versão anterior no lugar de X.Y.Z).
+Ele só deve sobrar em textos de histórico.
+
 ## 8. Reconhecimento
 
 Toda contribuição aceita aparece:
