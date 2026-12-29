@@ -438,6 +438,7 @@ class Session {
     onPrompt(Int status, String dir, Boolean root) {
         lastStatus = status
         more = false
+        taken = false
         vt.wantsPaste = false
         cwd = dir
         recipes.asRoot = root
@@ -1433,6 +1434,49 @@ class Session {
         return 4
     }
 
+    // Outro programa tomou o teclado sem o bash avisar que comecou um comando: quem le pode ser o
+    // proprio bash, que rodaria o que chegasse com um fim de linha.
+    Boolean taken = false
+
+    // Texto colado nesse estado. Varias linhas voltam no prompt, a espera do Enter; uma so (uma senha)
+    // vai para o programa, sem o fim de linha que veio junto.
+    keepPasted() {
+        var text = ""
+        var ks = pasted
+        var last = ks.size
+        while (last > 0 && lineEnd(ks.get(last - 1))) {
+            last = last - 1
+        }
+        var lines = false
+        var i = 0
+        while (i < last) {
+            lines = lines || lineEnd(ks.get(i))
+            i = i + 1
+        }
+        pasted = listOf<Key>()
+        i = 0
+        while (i < last) {
+            var k = ks.get(i)
+            if (!lines) {
+                pasted.add(k)
+            } else if (lineEnd(k)) {
+                if (k.code != 10 || i == 0 || ks.get(i - 1).code != 13) { // \r\n e um fim de linha so
+                    text = text + "\n"
+                }
+            } else if (k.kind == K.CHAR && k.code >= 32) {
+                text = text + codepointToString(k.code)
+            }
+            i = i + 1
+        }
+        if (lines) {
+            draftAfterClear = draftAfterClear + text
+        }
+    }
+
+    Boolean lineEnd(Key k) {
+        return k.kind == K.ENTER || k.kind == K.CHAR && (k.code == 10 || k.code == 13)
+    }
+
     // O programa que abriu e quem quer o texto colado (uma senha, uma pergunta): entrega a ele.
     passPaste(Boolean echo) {
         var ks = pasted
@@ -1749,12 +1793,15 @@ class Session {
             }
             if (k.kind == K.PASTE_START) {
                 // com a senha ja sendo pedida, o texto colado e dela
-                holdPaste = !editing && ttyEchoes(master) && !ttyIsRaw(master)
+                holdPaste = !editing && (taken || ttyEchoes(master) && !ttyIsRaw(master))
                 i = i + 1
                 continue
             }
             if (k.kind == K.PASTE_END) {
                 holdPaste = false
+                if (taken && !editing) {
+                    keepPasted()
+                }
                 releasePaste()
                 i = i + 1
                 continue
