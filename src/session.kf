@@ -1312,13 +1312,11 @@ class Session {
         // delas, ou um espaco no comeco da primeira, deixa todas fora do historico
         var lines = splitOn(line, "\n")
         var size = 0
-        var secret = line.startsWith(" ")
         for (var l in lines) {
             var n = lineBytes(l)
             if (n > size) {
                 size = n
             }
-            secret = secret || secretLine(l, false)
         }
         if (size > MAX_LINE) {
             ed.end()
@@ -1326,6 +1324,10 @@ class Session {
                 "Line too long (" + size + " bytes, the limit is " + MAX_LINE + "): Linux would cut the end and run an incomplete command. Nothing ran. Save it to a file and use bash file.sh.")
             render()
             return
+        }
+        var secret = line.startsWith(" ")
+        for (var l in lines) {
+            secret = secret || secretLine(l, false)
         }
         editing = false
         ed.clear()
@@ -1351,12 +1353,14 @@ class Session {
         var line = queue.get(queuePos)
         queuePos = queuePos + 1
         editing = false
-        // senha, token ou linha começando com espaço: vai para o bash, mas não fica gravada
+        // senha, token ou linha começando com espaço: vai para o bash, mas não fica gravada. O submit
+        // ja passou cada linha da fila pelo filtro
         if (!more) {
-            if (!queueSecret && !privateLine(line) && hist.add(line)) {
+            var hidden = queueSecret || line.startsWith(" ")
+            if (!hidden && hist.add(line)) {
                 appendLine(histPath, line)
             }
-            if (queueSecret) {
+            if (hidden) {
                 brain.commandSent("", feats)
             } else {
                 brain.commandSent(line, feats)

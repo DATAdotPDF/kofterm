@@ -320,12 +320,6 @@ class Vt {
         return main
     }
 
-    markDirty(Int r) {
-        if (r >= 0 && r < rows) {
-            dirty.set(r, true)
-        }
-    }
-
     markAll() {
         var i = 0
         while (i < rows) {

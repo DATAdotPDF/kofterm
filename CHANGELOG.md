@@ -9,12 +9,13 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Text pasted at the prompt no longer runs by itself. Several pasted lines wait on the command line, shown with `↵`, until you press Enter. Then they run one at a time, so a password asked by one of them goes to that program and never to the history. A pasted TAB no longer accepts the grey suggestion. This needs a terminal that marks pasted text (almost all do)
 - When you typed a command that asks for a password while another command was still running, the password could reach the screen and the history. A line typed while the screen was hiding keys, and that the program did not read, is now thrown away. As in Bash, this does not cover a program that reads key by key, such as `read -s -n 4`
 - A command typed just before the prompt came back could still leak the answer you gave it, such as a password. KofTerm took the answer as a new command and saved it in the history. It now waits for Bash to finish that command. This covers hidden answers (`read -s`, `sudo`) and visible ones
-- More commands with a password in them stay out of the history and of contributions: `sudo mysql -pPASSWORD`, `curl -uname:password`, `curl --user=name:password` and `7z -pPASSWORD`, also after `&&`, `|`, `ssh` or `docker exec`, or with a TAB between words
+- More commands with a password in them stay out of the history and of contributions: `sudo mysql -pPASSWORD`, `curl -uname:password`, `curl --user=name:password` and `7z -pPASSWORD`, also after `&&`, `|`, `ssh`, `docker exec`, `docker run` or `find -exec`, or with a TAB between words. Other programs and other ways to write a password can still be saved: start the line with a space to be sure
 
 ### Fixed
 - What you type while a command runs, without pressing Enter, now appears on the next command line. Before, it stayed hidden and joined the next command
 - A corrupted or crafted file shown on screen could close KofTerm (17 bytes were enough) or freeze it, with a huge number in a screen sequence, oversized colors or thousands of accents on one letter
 - Suggestions, history and the side column stopped working when `~/.bashrc` used `set -u`, or left `PROMPT_COMMAND` ending in a space, `&`, a line break or a comment, or when the home folder had an apostrophe
+- Cleaning the saved history when KofTerm opens no longer risks losing it if the program is stopped halfway or the disk is full
 - `kofterm install` with a full disk replaced the working program with a broken one and reported success. The old one now stays, and the error is reported
 - `kofterm uninstall --help` uninstalled KofTerm. Anything other than `--purge` now shows how to use it
 - `kofterm check` approved files it could not read
@@ -43,7 +44,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 - Page Down in the F1 details no longer causes an error in a window with only two lines
 
 ### Changed
-- `kofterm selftest` has 42 checks
+- `kofterm selftest` has 43 checks
 - `kofterm stress` fails if memory is still growing in the second half of the run (from 16 rounds, about 6 minutes), if a simple command gets slow by the end, or if the grey suggestion is slow with 5,000 learned commands
 
 ## [0.9.3] - 28/12/2026

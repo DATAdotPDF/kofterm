@@ -32,19 +32,27 @@ Boolean saveFile(String path, String content) {
 }
 
 // Grava uma linha por vez: juntar tudo numa String so gasta memoria ao quadrado do tamanho (163 MB
-// para abrir com um historico de 2 mil linhas).
-saveLines(String path, List<String> lines) {
-    var fd = open(path, Sys.O_WRITE_TRUNC, Sys.MODE_600)
+// para abrir com um historico de 2 mil linhas). Como no saveFile, o antigo fica se algo falhar.
+Boolean saveLines(String path, List<String> lines) {
+    var part = path + ".parte"
+    unlink(part) // uma sobra poderia ter outro modo
+    var fd = open(part, Sys.O_WRITE_TRUNC, Sys.MODE_600)
     if (fd < 0) {
-        return
+        return false
     }
+    var ok = true
     for (var line in lines) {
-        var p = strdup(line + "\n")
-        writeAll(fd, p, strlen(p))
-        free(p)
+        if (ok) {
+            var p = strdup(line + "\n")
+            ok = writeAll(fd, p, strlen(p))
+            free(p)
+        }
     }
-    close(fd)
-    chmod(path, Sys.MODE_600)
+    if (close(fd) != 0 || !ok || rename(part, path) != 0) {
+        unlink(part)
+        return false
+    }
+    return true
 }
 
 appendLine(String path, String line) {

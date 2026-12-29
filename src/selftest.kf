@@ -384,6 +384,19 @@ Int runSelftest() {
     setenv("HISTFILE", realHist, 1)
     println("KofTerm " + Version.NUMBER + " · autoteste do PTY (pasta temporária " + base + ")")
 
+    // 0. regravar o histórico sem conseguir (aqui, uma pasta no lugar do arquivo novo) mantém o antigo
+    var lista = base + "/lista"
+    saveFile(lista, "antiga\n")
+    mkdir(lista + ".parte", Sys.MODE_700)
+    saveLines(lista, listOf("nova"))
+    var listaA = loadLines(lista)
+    rmdir(lista + ".parte")
+    saveLines(lista, listOf("nova", "outra"))
+    var listaB = loadLines(lista)
+    rep.check(listaA.size == 1 && listaA.get(0) == "antiga" && listaB.size == 2 && access(lista + ".parte", 0) != 0,
+        "histórico antigo fica se a regravação falhar", "o arquivo foi perdido ou não foi trocado")
+    unlink(lista)
+
     // 1. código de saída repassado e terminal restaurado
     var s = stStart(exe, home)
     s.send("exit 7\r")
