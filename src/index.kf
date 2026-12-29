@@ -100,24 +100,46 @@ class CommandIndex {
 
     // Busca para a aba: primeiro os nomes que comecam com a consulta, depois os que contem
     // a consulta no nome ou no resumo. Consulta vazia: tudo, na ordem do arquivo.
+    // Nomes e resumos em minusculas, prontos: a busca do F1 roda a cada tecla.
+    List<String> lowNames = listOf<String>()
+    List<String> lowTexts = listOf<String>()
+    String lastQuery = ""
+    List<Entry> lastFound = listOf<Entry>()
+
     List<Entry> search(String query) {
+        if (lowNames.size != entries.size) {
+            lowNames = listOf<String>()
+            lowTexts = listOf<String>()
+            for (var e in entries) {
+                lowNames.add(e.name.toLowerCase())
+                lowTexts.add(e.summary.toLowerCase())
+            }
+            lastQuery = ""
+        }
         var q = indexTrimmed(query).toLowerCase()
         if (q.length() == 0) {
             return entries
         }
+        if (q == lastQuery) {
+            return lastFound
+        }
         var first = listOf<Entry>()
         var rest = listOf<Entry>()
-        for (var e in entries) {
-            var n = e.name.toLowerCase()
+        var i = 0
+        while (i < entries.size) {
+            var n = lowNames.get(i)
             if (n.startsWith(q)) {
-                first.add(e)
-            } else if (n.contains(q) || e.summary.toLowerCase().contains(q)) {
-                rest.add(e)
+                first.add(entries.get(i))
+            } else if (n.contains(q) || lowTexts.get(i).contains(q)) {
+                rest.add(entries.get(i))
             }
+            i = i + 1
         }
         for (var e in rest) {
             first.add(e)
         }
+        lastQuery = q
+        lastFound = first
         return first
     }
 

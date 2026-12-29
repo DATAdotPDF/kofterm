@@ -336,6 +336,9 @@ main() {
                         }
                         session.onKeys(keys.decode(toList(buf, n)))
                         work = work + 4 + ((n / 16L) as Int)
+                        if (session.tab.open) {
+                            work = work + 8 // o F1 redesenha a tela inteira a cada tecla
+                        }
                         if (session.typedOut && !lateMarked) {
                             saveFile(latePath, "") // veio texto depois do Enter: o gancho confere a sobra
                             lateMarked = true

@@ -78,12 +78,21 @@ winsizeSet(Int fd, Long ws) {
 }
 
 // struct winsize { u16 ws_row; u16 ws_col; ... }
+// Um terminal que nao informa o tamanho (0 x 0, comum em ferramentas que abrem um PTY) vale 24 x 80.
 Int winRows(Long ws) {
-    return buffer.peek8(ws) + buffer.peek8(ws + 1L) * 256
+    var n = buffer.peek8(ws) + buffer.peek8(ws + 1L) * 256
+    if (n == 0) {
+        return 24
+    }
+    return n
 }
 
 Int winCols(Long ws) {
-    return buffer.peek8(ws + 2L) + buffer.peek8(ws + 3L) * 256
+    var n = buffer.peek8(ws + 2L) + buffer.peek8(ws + 3L) * 256
+    if (n == 0) {
+        return 80
+    }
+    return n
 }
 
 // write pode ser parcial: repete ate tudo sair. false: nem tudo saiu (disco cheio, por exemplo).

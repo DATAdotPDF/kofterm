@@ -34,10 +34,14 @@ String stExePath() {
 
 // Abre o kofterm num PTY de rows × cols, com HOME = `home`.
 StPty stSpawn(String exe, String home) {
+    return stSpawnSized(exe, home, 40, 140)
+}
+
+StPty stSpawnSized(String exe, String home, Int rows, Int cols) {
     var ws = malloc(8L)
-    buffer.poke8(ws, 40) // 40 linhas
+    buffer.poke8(ws, rows)
     buffer.poke8(ws + 1L, 0)
-    buffer.poke8(ws + 2L, 140) // 140 colunas
+    buffer.poke8(ws + 2L, cols)
     buffer.poke8(ws + 3L, 0)
     buffer.poke64(ws + 4L, 0L)
     var box = malloc(8L)
@@ -355,6 +359,15 @@ Int runSelftest() {
     var code = s.waitExit(10000)
     rep.check(code == 7, "exit 7 devolve 7", "veio " + code)
     rep.check(s.termRestored(), "terminal restaurado depois do exit", "eco ou modo canônico desligado")
+    s.finish()
+
+    // 1b. um terminal que nao informa o tamanho (0 x 0) abre do mesmo jeito
+    s = StSession()
+    s.begin(stSpawnSized(exe, home, 0, 0))
+    s.settle(800)
+    s.send("exit 7\r")
+    code = s.waitExit(10000)
+    rep.check(code == 7, "abre sem o terminal dizer o tamanho", "veio " + code)
     s.finish()
 
     // 2. SIGTERM: sai com 143, restaura o terminal e não deixa bash órfão

@@ -123,20 +123,21 @@ class IndexTab {
         } else {
             lines = listLines()
         }
-        var out = esc() + "[H" + esc() + "[2J"
+        // uma linha por vez: juntar a tela num texto so copiava tudo de novo a cada linha, e essas
+        // copias grandes faziam a memoria crescer a cada tecla
+        print(esc() + "[H" + esc() + "[2J")
         var i = 0
         while (i < lines.size && i < rows) {
             if (i > 0) {
-                out = out + "\r\n"
+                print("\r\n")
             }
-            out = out + lines.get(i)
+            print(lines.get(i))
             i = i + 1
         }
         if (!detailView) {
             // cursor no fim da busca
-            out = out + esc() + "[2;" + (11 + query.length()) + "H"
+            print(esc() + "[2;" + (11 + query.length()) + "H")
         }
-        print(out)
     }
 
     String bar(String text) {
@@ -296,9 +297,13 @@ String clipDots(String s, Int n) {
 }
 
 String pad(String s, Int n) {
-    var out = s
-    while (out.length() < n) {
-        out = out + " "
+    var need = n - s.length()
+    if (need <= 0) {
+        return s
     }
-    return out
+    var gap = "                                                                "
+    while (gap.length() < need) {
+        gap = gap + gap
+    }
+    return s + gap.substring(0, need)
 }
