@@ -165,10 +165,38 @@ class KtTextMap {
     }
 }
 
+// As linhas que ja vieram depois de uma outra: a posicao em Model.lines e quantas vezes.
+class Follow {
+    List<Int> to = listOf<Int>()
+    List<Int> times = listOf<Int>()
+
+    add(Int line, Int weight) {
+        var i = to.indexOf(line)
+        if (i >= 0) {
+            times.set(i, times.get(i) + weight)
+        } else {
+            to.add(line)
+            times.add(weight)
+        }
+    }
+}
+
+// A sugestao roda a cada tecla e passa por todas as linhas aprendidas. Por isso o que ela usa de
+// cada linha fica pronto em listas, na mesma ordem de `lines`, sem montar texto nem procurar em
+// mapa: antes, com 5.600 comandos, cada tecla custava ate 0,5 s.
 class Model {
-    KtIntMap lineCount = KtIntMap()
-    KtIntMap lastSeen = KtIntMap()
-    KtIntMap trans = KtIntMap()
+    KtIntMap lineAt = KtIntMap() // linha -> posicao em `lines`, mais 1
+    List<Int> uses = listOf<Int>() // quantas vezes foi usada
+    List<Int> seen = listOf<Int>() // o `seq` da ultima vez
+    List<Int> wordOf = listOf<Int>() // o comando dela, como posicao em `words`
+    List<Int> bonus = listOf<Int>() // rascunho de completeLine: sempre volta a zero
+    KtIntMap wordAt = KtIntMap() // comando -> posicao em `words`, mais 1
+    List<String> words = listOf<String>()
+    List<Int> wordScore = listOf<Int>() // pontos do comando na pasta `scoreFeats`; -1 = calcular
+    String scoreFeats = ""
+    KtIntMap followAt = KtIntMap() // linha anterior -> posicao em `follows`, mais 1
+    List<Follow> follows = listOf<Follow>()
+    Follow nothing = Follow()
     KtIntMap featWord = KtIntMap()
     KtIntMap tokCount = KtIntMap()
     KtTextMap tokBest = KtTextMap()
@@ -198,20 +226,37 @@ class Model {
         if (l.length() == 0 || l.length() > 300) {
             return
         }
-        if (!lineCount.containsKey(l)) {
+        var at = lineAt.get(l) - 1
+        var w = commandName(l)
+        if (at < 0) {
             if (isDangerous(l)) {
                 return
             }
+            at = lines.size
             lines.add(l) // ja conhecida: o risco foi visto na primeira vez
+            lineAt.put(l, at + 1)
+            uses.add(0)
+            seen.add(0)
+            bonus.add(0)
+            if (wordAt.get(w) == 0) {
+                words.add(w)
+                wordScore.add(-1)
+                wordAt.put(w, words.size)
+            }
+            wordOf.add(wordAt.get(w) - 1)
         }
         seq = seq + 1
-        bump(lineCount, l, weight)
-        lastSeen.put(l, seq)
+        uses.set(at, uses.get(at) + weight)
+        seen.set(at, seq)
         var p = trimmed(prev)
         if (p.length() > 0) {
-            bump(trans, p + sep() + l, weight)
+            if (followAt.get(p) == 0) {
+                follows.add(Follow())
+                followAt.put(p, follows.size)
+            }
+            follows.get(followAt.get(p) - 1).add(at, weight)
         }
-        var w = commandName(l)
+        wordScore.set(wordOf.get(at), -1) // a pasta pode ter ganhado pontos
         bump(firstWords, w, weight)
         if (feats.length() > 0) {
             for (var f in splitWords(feats, ",")) {
@@ -239,13 +284,38 @@ class Model {
         }
     }
 
-    Int score(String line, String prev, String feats) {
-        var s = count(lineCount, line) + 3 * count(trans, trimmed(prev) + sep() + line)
-        var w = commandName(line)
-        for (var f in splitWords(feats, ",")) {
-            s = s + 2 * count(featWord, f + sep() + w)
+    // O que ja veio depois de `prev` (vazio se nada).
+    Follow followsOf(String prev) {
+        var at = followAt.get(trimmed(prev))
+        if (at == 0) {
+            return nothing
         }
-        if (seq - count(lastSeen, line) < 30) {
+        return follows.get(at - 1)
+    }
+
+    // Uso, tipo de pasta e se e recente. Falta somar o que depende da linha anterior.
+    Int baseScore(Int at, String feats) {
+        var s = uses.get(at)
+        if (feats.length() > 0) {
+            if (feats != scoreFeats) {
+                scoreFeats = feats
+                var i = 0
+                while (i < wordScore.size) {
+                    wordScore.set(i, -1)
+                    i = i + 1
+                }
+            }
+            var w = wordOf.get(at)
+            if (wordScore.get(w) < 0) {
+                var n = 0
+                for (var f in splitWords(feats, ",")) {
+                    n = n + 2 * count(featWord, f + sep() + words.get(w))
+                }
+                wordScore.set(w, n)
+            }
+            s = s + wordScore.get(w)
+        }
+        if (seq - seen.get(at) < 30) {
             s = s + 2
         }
         return s
@@ -256,42 +326,59 @@ class Model {
         if (trimmed(prefix).length() == 0) {
             return ""
         }
-        var best = ""
+        var after = followsOf(prev)
+        var i = 0
+        while (i < after.to.size) {
+            bonus.set(after.to.get(i), 3 * after.times.get(i))
+            i = i + 1
+        }
+        var best = -1
         var bestScore = -1
-        for (var l in lines) {
-            if (l.length() > prefix.length() && l.startsWith(prefix)) {
-                var s = score(l, prev, feats)
+        var size = prefix.length()
+        i = 0
+        while (i < lines.size) {
+            if (lines.get(i).length() > size && lines.get(i).startsWith(prefix)) {
+                var s = baseScore(i, feats) + bonus.get(i)
                 if (s > bestScore) {
-                    best = l
+                    best = i
                     bestScore = s
                 }
             }
+            i = i + 1
         }
-        if (best.length() == 0) {
+        for (var at in after.to) {
+            bonus.set(at, 0)
+        }
+        if (best < 0) {
             return ""
         }
-        return best.substring(prefix.length(), best.length())
+        return lines.get(best).substring(size, lines.get(best).length())
     }
 
     // Linha vazia: o comando que costuma vir depois de `prev` (visto pelo menos 2 vezes).
     String nextLine(String prev, String feats) {
+        var f = followsOf(prev)
         var p = trimmed(prev)
-        if (p.length() == 0) {
-            return ""
-        }
-        var best = ""
+        var best = -1
         var bestScore = 0
-        for (var l in lines) {
-            var t = count(trans, p + sep() + l)
-            if (t >= 2 && l != p) {
-                var s = t * 10 + score(l, prev, feats)
-                if (s > bestScore) {
-                    best = l
+        var i = 0
+        while (i < f.to.size) {
+            var at = f.to.get(i)
+            var t = f.times.get(i)
+            if (t >= 2 && lines.get(at) != p) {
+                var s = 13 * t + baseScore(at, feats)
+                // no empate vale a que foi aprendida primeiro
+                if (s > bestScore || s == bestScore && at < best) {
+                    best = at
                     bestScore = s
                 }
             }
+            i = i + 1
         }
-        return best
+        if (best < 0) {
+            return ""
+        }
+        return lines.get(best)
     }
 
     // Proxima palavra para uma linha que termina em espaco, ou "".
@@ -1094,6 +1181,27 @@ test "a pasta influencia a sugestao" {
     m.observe("", "make install", "make", 1)
     assert(m.completeLine("n", "", "node") == "pm install", "npm numa pasta node")
     assert(m.completeLine("m", "", "node") == "ake install", "make so pelo prefixo")
+}
+
+test "a pasta nova e o uso novo mudam os pontos ja calculados" {
+    var m = Model()
+    m.observe("", "make build", "make", 1)
+    m.observe("", "mvn package", "java", 1)
+    assert(m.completeLine("m", "", "java") == "vn package", "java")
+    assert(m.completeLine("m", "", "make") == "ake build", "make")
+    m.observe("", "mvn package", "make", 3)
+    assert(m.completeLine("m", "", "make") == "vn package", "aprendeu na mesma pasta")
+}
+
+test "a linha anterior so conta para a consulta dela" {
+    var m = Model()
+    m.observe("", "git status", "", 2)
+    m.observe("git add .", "git push", "", 1)
+    assert(m.completeLine("git ", "git add .", "") == "push", "com a anterior")
+    assert(m.completeLine("git ", "", "") == "status", "os pontos voltaram a zero")
+    assert(m.nextLine("git add .", "") == "", "uma vez so nao basta")
+    m.observe("git add .", "git push", "", 1)
+    assert(m.nextLine("git add .", "") == "git push", "duas vezes")
 }
 
 test "proxima palavra" {

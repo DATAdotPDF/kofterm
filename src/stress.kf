@@ -20,6 +20,9 @@ class Stress {
     static Int STEADY_ROUNDS = 16
     static Int STEADY_KB = 7000
     static Int STEADY_ROUND_KB = 60 // o que cada rodada guarda de verdade: histórico e aprendizado
+    // Um `echo` não pode ficar mais lento com o uso. Média dos comandos em sequência da última rodada:
+    // perto de 5 ms; em 29/12/2026, com a sugestão antiga e 5.600 comandos aprendidos, eram 300 ms.
+    static Int ANSWER_MS = 150
     static Int MIN_ROUNDS = 4 // roda pelo menos estas, para a medida da memória valer
 }
 
@@ -29,6 +32,7 @@ class StressRun {
     Int serial = 0
     Int commands = 0
     Int slowest = 0
+    Int burstMs = 0 // média por comando em sequência, na última rodada
     String typed = "" // teclas sorteadas da rodada, para o relato de uma falha
     List<String> stages = listOf<String>()
     List<Int> grown = listOf<Int>() // KB ganhos em cada etapa, somados
@@ -205,12 +209,14 @@ String stressRound(StressRun r, String exe, String home) {
     r.mark = stRssKb(s.p.pid)
     // comandos em sequência
     var i = 0
+    var start = stNow()
     while (i < Stress.BURST) {
         if (!r.answers(8000)) {
             return "comando " + (i + 1) + " da sequência sem resposta"
         }
         i = i + 1
     }
+    r.burstMs = ((stNow() - start) as Int) / Stress.BURST
     r.stage("comandos simples")
     // teclas sorteadas
     i = 0
@@ -404,6 +410,7 @@ Int runStress(List<String> args) {
     }
     println("  resposta mais lenta: " + r.slowest + " ms")
     if (failure.length() == 0) {
+        rep.check(r.burstMs <= Stress.ANSWER_MS, "comando simples em " + r.burstMs + " ms no fim, o limite é " + Stress.ANSWER_MS, "comando simples em " + r.burstMs + " ms no fim, o limite é " + Stress.ANSWER_MS)
         rep.check(perRound <= Stress.KB_LIMIT, "memória por rodada até " + Stress.KB_LIMIT + " KB", "" + perRound + " KB")
         if (rounds >= Stress.STEADY_ROUNDS) {
             var half = rounds / 2

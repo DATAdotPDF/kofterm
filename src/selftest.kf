@@ -75,6 +75,7 @@ class StSession {
     Boolean reaped = false // o processo ja terminou e o pid nao e mais nosso
     StPty p = StPty(-1, -1)
     String out = ""
+    Int cuts = 0 // quantas vezes o começo de `out` foi descartado
     Long buf = 0L
     Long fds = 0L
     Long tmo = 0L
@@ -104,6 +105,18 @@ class StSession {
         if (n <= 0L) {
             return false
         }
+        // o terminal entrega no máximo 4 KB por vez: junta o que já chegou, porque cada volta
+        // copia o texto inteiro, e numa saída grande quem atrasava era este programa. Até 8000
+        // bytes: o corte abaixo guarda 8192, então nada novo é descartado sem ser procurado
+        buffer.poke64(tmo, 0L)
+        buffer.poke64(tmo + 8L, 0L)
+        var part = 1L
+        while (part > 0L && n < 8000L && ppoll(fds, 1L, tmo, 0L) > 0) {
+            part = read(p.master, buf + n, 8000L - n)
+            if (part > 0L) {
+                n = n + part
+            }
+        }
         // bytes NUL cortariam a String: viram espaço
         var i = 0L
         while (i < n) {
@@ -123,6 +136,7 @@ class StSession {
                 from = from + 1
             }
             out = out.substring(from, out.length())
+            cuts = cuts + 1
         }
         return true
     }
@@ -130,13 +144,20 @@ class StSession {
     // Espera `text` aparecer na saída; consome a saída até ali.
     Boolean expect(String text, Int ms) {
         var end = stNow() + (ms as Long)
+        var from = 0 // até aqui já foi procurado
         while (stNow() < end) {
-            var at = out.indexOf(text)
+            var at = out.indexOf(text, from)
             if (at >= 0) {
                 out = out.substring(at + text.length(), out.length())
                 return true
             }
-            if (!pump(100)) {
+            from = out.length() - text.length()
+            var before = cuts
+            var alive = pump(100)
+            if (from < 0 || cuts != before) {
+                from = 0 // o começo do texto foi descartado
+            }
+            if (!alive) {
                 return out.indexOf(text) >= 0
             }
         }
