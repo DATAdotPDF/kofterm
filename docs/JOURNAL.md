@@ -285,3 +285,11 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 ### Not solved
 - In two-hour runs the rounds get about 50% slower, cause not found.
 - Memory grows a little with each new command that KofTerm learns.
+
+---
+
+## 29/12/2026: version 0.9.5, pasted text after Ctrl+C
+
+- After 0.9.4 was published, a selftest check failed on a slow GitHub runner. The defect was real: when a program took the keyboard while pasted text was waiting, Ctrl+C did not throw that text away, and the Enter of the next command ran it.
+- On a Kali VM, the published 0.9.4 ran the pasted text even with 3 seconds between Ctrl+C and the next command. With the fix, only the typed command ran.
+- `kofterm selftest` has one more check for this, 47 in total, and the [human test script](TESTE_HUMANO.md) has a new block, X.

@@ -73,11 +73,11 @@ Precisa de Linux x86_64 (uma VM serve). O programa depende só da `libc` do sist
 ### Jeito mais fácil: baixar pronto
 
 1. Abra a página de [**Releases**](https://github.com/DATAdotPDF/kofterm/releases/latest). A versão mais nova aparece com o selo **Latest**.
-2. Em **Assets**, no fim do texto, clique em `kofterm-0.9.4-linux-x86_64.tar.gz` e depois em `SHA256SUMS`. Os dois vão para a sua pasta de downloads. Se já houver um `SHA256SUMS` antigo nela, apague antes: com ele, um pacote pode ser instalado sem ser conferido.
+2. Em **Assets**, no fim do texto, clique em `kofterm-0.9.5-linux-x86_64.tar.gz` e depois em `SHA256SUMS`. Os dois vão para a sua pasta de downloads. Se já houver um `SHA256SUMS` antigo nela, apague antes: com ele, um pacote pode ser instalado sem ser conferido.
 3. Abra o terminal, digite `cd ~/Downloads` e aperte Enter. Depois, cole o comando abaixo e aperte Enter. Ele confere o arquivo, abre o pacote e instala. Cada página de release traz esse comando com o número certo da versão.
 
 ```bash
-sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.4-linux-x86_64.tar.gz && ./kofterm-0.9.4-linux-x86_64/kofterm install
+sha256sum -c SHA256SUMS --ignore-missing && tar -xzf kofterm-0.9.5-linux-x86_64.tar.gz && ./kofterm-0.9.5-linux-x86_64/kofterm install
 ```
 
 ### Pelo código, para quem usa git

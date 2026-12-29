@@ -2,13 +2,20 @@
 
 All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
-## [Unreleased]
+## [0.9.5] - 29/12/2026
+
+One security fix. In 0.9.4, text you pasted and then cancelled with Ctrl+C could still run with the next command, if a program had taken the keyboard in the meantime.
 
 ### Security
-- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and quickly typing another command could run that text. Ctrl+C now throws it away
+- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and then typing another command could run that text. Ctrl+C now throws it away
 
 ### Changed
 - `kofterm selftest` has 47 checks
+
+### Known issues
+- Updating removes saved lines that look like passwords, but not a password saved alone on its line: KofTerm cannot tell it from a command. If you typed passwords in 0.9.3 or earlier, look in `~/.local/share/kofterm/history` and `~/.local/share/kofterm/events`
+- Bash keeps its own history in `~/.bash_history`, and KofTerm does not filter it
+- Memory still grows a little with each new command KofTerm learns. In the two-hour stress test done for 0.9.4, with about 20,000 commands, it went from 22 MB to 97 MB, and the answers got slower. Closing and opening KofTerm frees most of it
 
 ## [0.9.4] - 29/12/2026
 
