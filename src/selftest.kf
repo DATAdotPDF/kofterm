@@ -357,7 +357,6 @@ StSession stStart(String exe, String home) {
     return s
 }
 
-// Apaga a pasta temporária (só o que o próprio teste criou).
 // A janela ainda responde? Pergunta mais de uma vez: o que se digita com o eco desligado, antes de o
 // prompt voltar, e jogado fora como uma senha, e numa maquina lenta o prompt demora. Nao descarta a saida.
 Boolean stAnswers(StSession s, Int n) {
@@ -376,6 +375,7 @@ Boolean stAnswers(StSession s, Int n) {
     return false
 }
 
+// Apaga a pasta temporária (só o que o próprio teste criou).
 stCleanup(String home, String base) {
     var data = home + "/.local/share/kofterm"
     for (var f in listFiles(data, "")) {
@@ -603,13 +603,16 @@ Int runSelftest() {
     s.send("\u001b[200~echo COLE_$((40+30))\necho fim\u001b[201~")
     s.settle(1200)
     var ran3 = s.out.contains("COLE_70")
+    s.send("\r") // pede um prompt novo: as linhas têm de voltar nele, sem rodar
+    s.settle(1500)
+    var returned = s.out.contains("COLE_$((40+30))")
     s.send("\u0003")
     s.settle(800)
     s.send("\u0003stty echo\r")
     s.settle(800)
     s.send("stty echo\r")
     s.settle(800)
-    rep.check(!ran3 && stAnswers(s, 71) && !s.out.contains("COLE_70"), "texto colado com o eco já desligado", "rodou sem Enter, ou a janela parou")
+    rep.check(!ran3 && returned && stAnswers(s, 71) && !s.out.contains("COLE_70"), "texto colado com o eco já desligado", "rodou sem Enter, não voltou, ou a janela parou")
     s.settle(600)
     // o mesmo, com o Ctrl+C e o comando seguinte logo em seguida, antes de o prompt voltar
     s.send(taker)

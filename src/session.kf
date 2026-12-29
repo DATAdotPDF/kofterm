@@ -1463,7 +1463,7 @@ class Session {
                 if (k.code != 10 || i == 0 || ks.get(i - 1).code != 13) { // \r\n e um fim de linha so
                     text = text + "\n"
                 }
-            } else if (k.kind == K.CHAR && k.code >= 32) {
+            } else if (k.kind == K.CHAR && (k.code >= 32 || k.code == 9)) {
                 text = text + codepointToString(k.code)
             }
             i = i + 1
