@@ -12,8 +12,10 @@ class IndexTab {
     Int selected = 0
     Int listTop = 0
     Int scroll = 0
+    Int maxScroll = -1       // ate onde os detalhes rolam; -1 enquanto nao foram desenhados
     Int rows = 24
     Int cols = 80
+    Boolean needDraw = false // mudou e ainda nao foi desenhada (veja flush)
 
     String esc() {
         return "\u001b"
@@ -45,6 +47,7 @@ class IndexTab {
         detail = e
         detailView = true
         scroll = 0
+        maxScroll = -1
     }
 
     resize(Int r, Int c) {
@@ -55,14 +58,27 @@ class IndexTab {
         }
     }
 
-    // Retorna false quando a aba fecha.
+    // Desenha o que mudou, uma vez para todas as teclas que chegaram juntas. A tela inteira a cada
+    // tecla atrasava a janela em varios segundos com muitas teclas seguidas.
+    flush() {
+        if (open && needDraw) {
+            draw()
+        }
+    }
+
+    // Trata a tecla sem desenhar: quem chama usa flush. Retorna false quando a aba fecha.
     Boolean onKey(Key k) {
         var kind = k.kind
         if (detailView) {
+            if (kind == K.UP || kind == K.PAGE_UP) {
+                limitScroll() // subir parte do fim do texto, mesmo que as teclas antes tenham passado dele
+            }
             if (kind == K.ESC || kind == K.LEFT || kind == K.BACKSPACE) {
                 detailView = false
                 if (query.length() == 0) {
                     query = nameOf(detail)
+                    selected = placeOf(query) // a lista agora e outra, menor
+                    listTop = 0
                 }
             } else if (kind == K.UP) {
                 if (scroll > 0) {
@@ -80,43 +96,86 @@ class IndexTab {
             } else if (kind == K.F1 || kind == K.CTRL_T || kind == K.CTRL_C) {
                 open = false
                 return false
+            } else {
+                return true // tecla sem uso aqui: nada muda
             }
-            draw()
+            needDraw = true
             return true
         }
-        var found = index.search(query)
         if (kind == K.ESC || kind == K.F1 || kind == K.CTRL_T || kind == K.CTRL_C) {
             open = false
             return false
         } else if (kind == K.CHAR) {
             query = query + codepointToString(k.code)
             selected = 0
+            listTop = 0
         } else if (kind == K.BACKSPACE) {
             if (query.length() > 0) {
                 query = query.substring(0, vtCut(query, query.length() - 1))
             }
             selected = 0
+            listTop = 0
         } else if (kind == K.CTRL_U) {
             query = ""
             selected = 0
+            listTop = 0
         } else if (kind == K.UP) {
             if (selected > 0) {
                 selected = selected - 1
             }
+            keepVisible()
         } else if (kind == K.DOWN) {
-            if (selected < found.size - 1) {
+            if (selected < index.search(query).size - 1) {
                 selected = selected + 1
             }
+            keepVisible()
         } else if (kind == K.ENTER || kind == K.RIGHT) {
+            var found = index.search(query)
             if (found.size > 0) {
                 openDetail(found.get(selected))
             }
+        } else {
+            return true // tecla sem uso aqui: nada muda
         }
-        draw()
+        needDraw = true
         return true
     }
 
+    limitScroll() {
+        if (maxScroll < 0) {
+            flush() // so o desenho sabe o tamanho do texto
+        }
+        if (maxScroll >= 0 && scroll > maxScroll) {
+            scroll = maxScroll
+        }
+    }
+
+    // A lista rola so o bastante para mostrar o escolhido.
+    keepVisible() {
+        var visible = rows - 4
+        if (selected < listTop) {
+            listTop = selected
+        }
+        if (selected >= listTop + visible) {
+            listTop = selected - visible + 1
+        }
+    }
+
+    // Onde um comando esta na lista da busca: "su" vem depois de "sudo".
+    Int placeOf(String name) {
+        var found = index.search(query)
+        var i = 0
+        while (i < found.size) {
+            if (found.get(i).name == name) {
+                return i
+            }
+            i = i + 1
+        }
+        return 0
+    }
+
     draw() {
+        needDraw = false
         var lines = listOf<String>()
         if (detailView && detail != null) {
             lines = detailLines(must(detail))
@@ -150,12 +209,7 @@ class IndexTab {
         out.add(tr(" Buscar: ", " Search: ") + esc() + "[1m" + clip(query, cols - 12) + esc() + "[0m")
         out.add("")
         var visible = rows - 4
-        if (selected < listTop) {
-            listTop = selected
-        }
-        if (selected >= listTop + visible) {
-            listTop = selected - visible + 1
-        }
+        keepVisible()
         // a coluna dos nomes cresce ate o maior nome da lista (ex.: /etc/resolv.conf), sem passar de 1/4 da tela
         var nameW = 12
         for (var f in found) {
@@ -227,12 +281,15 @@ class IndexTab {
         }
         // rolagem: so o corpo rola; o titulo e o rodape ficam
         var visible = rows - 2
-        var maxScroll = body.size - visible
+        maxScroll = body.size - visible
         if (maxScroll < 0) {
             maxScroll = 0
         }
         if (scroll > maxScroll) {
             scroll = maxScroll
+        }
+        if (scroll < 0) {
+            scroll = 0 // PageDown numa janela de 2 linhas
         }
         var out = listOf<String>()
         out.add(bar(" KofTerm · " + e.name))

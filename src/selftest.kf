@@ -555,6 +555,56 @@ Int runSelftest() {
     s.send("cd / && rmdir \"$HOME/e😀\" && echo VIVO_$((40+6))\r")
     rep.check(s.expect("VIVO_46", 10000), "emoji na linha, na pasta e na saída", "o KofTerm caiu (substring no meio de um emoji)")
     s.settle(600)
+    // F1: muitas teclas juntas viram poucas telas (uma tela por tecla atrasava a janela em segundos)
+    s.send("\u001bOP")
+    s.settle(600)
+    var many = ""
+    while (many.length() < 600) {
+        many = many + "\u001b[B\u001b[A"
+    }
+    s.send(many)
+    var screens = 0
+    var quiet = stNow() + 1500L
+    while (stNow() < quiet) {
+        s.out = ""
+        s.pump(50)
+        screens = screens + splitOn(s.out, "\u001b[2J").size - 1
+    }
+    rep.check(screens > 0 && screens <= 20, "F1: 200 teclas juntas em poucas telas", "" + screens + " telas")
+    s.send("\u0003")
+    s.settle(400)
+    // F1: voltar para a lista e apertar Enter abre o mesmo comando (abria o sudo)
+    s.send("su\u001bOP")
+    s.settle(600)
+    s.send("\u001b")
+    s.settle(600)
+    s.send("\r")
+    rep.check(s.expect("KofTerm · su ", 5000), "F1: Esc e Enter voltam ao mesmo comando", "abriu outro comando")
+    s.send("\u0003")
+    s.settle(400)
+    s.send("\u0003")
+    s.settle(400)
+    // F1: o mesmo depois de descer na lista inteira (lia um item que não existe)
+    s.send("\u001bOP")
+    s.settle(400)
+    s.send("\u001b[B\u001b[B\u001b[B")
+    s.settle(400)
+    s.out = ""
+    s.send("\r")
+    s.expect("KofTerm · ", 5000)
+    s.settle(400)
+    var title = before(s.out, "  ") // o nome vai ate o preenchimento da barra
+    s.send("\u001b")
+    s.settle(600)
+    s.out = ""
+    s.send("\r")
+    // o acesso fora da lista nem sempre derruba o programa: confere o titulo tambem
+    rep.check(title.length() > 0 && s.expect("KofTerm · " + title + "  ", 5000), "F1: descer, abrir, voltar e abrir de novo", "não abriu " + title)
+    s.send("\u0003")
+    s.settle(400)
+    s.send("echo VIVO_$((40+7))\r")
+    rep.check(s.expect("VIVO_47", 10000), "F1: a janela continua viva", "o KofTerm caiu")
+    s.settle(600)
     // 13. linha com senha não vai para o histórico; linha comum vai
     s.send("echo comum_$((1+0)) --password=falsa_456\r")
     // espera o prompt voltar: o que se digita com um comando rodando vai direto ao bash

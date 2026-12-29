@@ -4,6 +4,11 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [Unreleased]
 
+### Fixed
+- The F1 index no longer falls behind when many keys arrive at once. It drew the whole screen for each key, and the stress test waited more than 8 seconds for an answer
+- In the F1 list, moving down, opening a command, going back with Esc and pressing Enter again no longer causes an error, and it opens the same command (`su` used to become `sudo`)
+- Page Down in the F1 details no longer causes an error in a window with only two lines
+
 ## [0.9.3] - 28/12/2026
 
 One important fix for people who export `HISTFILE` and run `kofterm selftest`, and four problems found by a new stress test and by two reviewers.
