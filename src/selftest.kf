@@ -575,6 +575,27 @@ Int runSelftest() {
     s.send("echo VIVO_$((40+20))\r")
     rep.check(!ran && s.expect("VIVO_60", 5000) && !s.out.contains("COLE_59"), "texto colado quando um programa toma o teclado", "rodou sem Enter, ou a janela parou")
     s.settle(600)
+    // o mesmo, com o Ctrl+C e o comando seguinte logo em seguida, antes de o prompt voltar
+    s.send(taker)
+    s.settle(300)
+    s.send("\u001b[200~echo COLE_$((40+26))\necho fim\u001b[201~")
+    s.settle(1500)
+    s.out = ""
+    s.send(" ")
+    s.settle(50)
+    s.send("\u0003")
+    s.send("\u0003stty echo\r")
+    s.settle(1200)
+    s.send("echo VIVO_$((40+27))\r")
+    var by2 = stNow() + 5000L
+    while (stNow() < by2 && !s.out.contains("VIVO_67")) {
+        s.pump(50)
+    }
+    // sem expect, que descartaria o que veio antes
+    rep.check(s.out.contains("VIVO_67") && !s.out.contains("COLE_66"), "Ctrl+C descarta o texto colado que voltaria", "rodou com o Enter seguinte, ou a janela parou")
+    s.settle(600)
+    s.send("stty echo\r") // o de cima, digitado sem eco, foi descartado como uma senha
+    s.settle(800)
     // as linhas coladas voltam no prompt, e um Enter dado antes, para outro comando, não as roda
     s.send("(trap '' TTOU; sleep 1; stty -echo; sleep 1; stty echo) &\r")
     s.settle(300)

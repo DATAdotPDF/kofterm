@@ -2,6 +2,14 @@
 
 All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
+## [Unreleased]
+
+### Security
+- When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and quickly typing another command could run that text. Ctrl+C now throws it away
+
+### Changed
+- `kofterm selftest` has 47 checks
+
 ## [0.9.4] - 29/12/2026
 
 Please update from 0.9.3: a password typed as the answer to a command could be saved in the KofTerm history, when that command was typed before the prompt came back. This is fixed. Pasted text also no longer runs by itself, the grey suggestion stays fast after thousands of commands, and long sessions use much less memory.

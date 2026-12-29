@@ -1652,6 +1652,9 @@ class Session {
                 }
                 if ((b == 3 || b == 26 || b == 28) && ttySignals(master)) {
                     dropQueue() // Ctrl+C, Ctrl+Z: o resto do que foi colado nao roda
+                    if (b == 3) {
+                        draftAfterClear = "" // nem volta no prompt, onde o Enter do comando seguinte o rodaria
+                    }
                 }
             } else if (!raw && echo && ahead.size < 4000) {
                 ahead.add(b)
