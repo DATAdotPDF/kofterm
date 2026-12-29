@@ -4,13 +4,18 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 
 ## [0.9.5] - 29/12/2026
 
-One security fix. In 0.9.4, text you pasted and then cancelled with Ctrl+C could still run with the next command, if a program had taken the keyboard in the meantime.
+Please update from 0.9.4: pasted text could still run without your Enter, or after Ctrl+C, when a program in the background changed the keyboard settings.
 
 ### Security
+- When a program in the background had just turned off what you type on screen, the first of several pasted lines ran at once, without Enter. The lines now wait, and come back at the prompt when you press a key such as Enter
 - When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and then typing another command could run that text. Ctrl+C now throws it away
+- When pasted lines come back at the prompt, an Enter pressed before you could see them no longer runs them. For one second, Enter only shows a notice
+
+### Fixed
+- `kofterm selftest` no longer leaves a folder in `/tmp`
 
 ### Changed
-- `kofterm selftest` has 47 checks
+- `kofterm selftest` has 49 checks
 
 ### Known issues
 - Updating removes saved lines that look like passwords, but not a password saved alone on its line: KofTerm cannot tell it from a command. If you typed passwords in 0.9.3 or earlier, look in `~/.local/share/kofterm/history` and `~/.local/share/kofterm/events`

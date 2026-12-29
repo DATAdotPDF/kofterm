@@ -288,8 +288,17 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 
 ---
 
-## 29/12/2026: version 0.9.5, pasted text after Ctrl+C
+## 29/12/2026: version 0.9.5, pasted text that still ran
 
-- After 0.9.4 was published, a selftest check failed on a slow GitHub runner. The defect was real: when a program took the keyboard while pasted text was waiting, Ctrl+C did not throw that text away, and the Enter of the next command ran it.
-- On a Kali VM, the published 0.9.4 ran the pasted text even with 3 seconds between Ctrl+C and the next command. With the fix, only the typed command ran.
-- `kofterm selftest` has one more check for this, 47 in total, and the [human test script](TESTE_HUMANO.md) has a new block, X.
+### What was found
+- After 0.9.4 was published, the selftest failed on a slow GitHub runner, in a check about pasted text.
+- The first fix made Ctrl+C throw away pasted lines that were waiting. That defect was real: on a Kali VM, the published 0.9.4 ran them even with 3 seconds between Ctrl+C and the next command. But it was not what had failed on GitHub.
+- The real cause came later. When a program in the background turned echo off just before the text was pasted, KofTerm took it for a password prompt and passed the lines to Bash, which ran the first one at once. The lines now wait for Enter.
+- A review found that, with a slow prompt, an Enter typed for another command ran pasted lines that had just come back. For one second, Enter now only shows a notice.
+- The release check found that each selftest left a folder in `/tmp`, in 0.9.4 too. It no longer does.
+
+### What went wrong on the way
+- The first fix looked finished because CI passed. The same commit passed its first 4 CI runs and then failed 2 of the next 3, always in the same check. Without the repeats, 0.9.5 would have gone out with the defect still there.
+
+### Checks
+- `kofterm selftest` has 49 checks. The [human test script](TESTE_HUMANO.md) has a new block, X.

@@ -465,6 +465,8 @@ String shellRc(String dir, Boolean login, String token) {
         // fora da funcao: `set` e `declare -f` mostram o corpo dela, e o pedido escrito ali seria atendido
         "__kofterm_osc='" + esc + "]7770;" + token + "'\n" +
         "__kofterm_late() {\n" +
+        // o rastro do `set -x` mostraria o pedido, e no bash ate o 5.2 ele seria atendido outra vez
+        "  { local - && set +x; } 2>/dev/null\n" +
         "  local x= y= c= b i p=\"$__kofterm_osc;?" + bel + "\" LC_ALL=C\n" +
         // se a maquina parar (uma VM em pausa), o tempo acaba antes de o KofTerm responder, e a resposta
         // atrasada estragaria o comando seguinte: espera de novo, ate 10 s no total. 142: o tempo acabou
@@ -489,7 +491,7 @@ String shellRc(String dir, Boolean login, String token) {
         "  fi\n" +
         "}\n" +
         // com `set -x`, o bash mostraria estas comparacoes com os avisos dentro, e eles seriam atendidos
-        "__kofterm_prompt() { [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; } 2>/dev/null; }\n" +
+        "__kofterm_prompt() { { local - && set +x; } 2>/dev/null; [ ! -e " + shellQuoted(lateFlag(dir, token)) + " ] || __kofterm_late; { [[ \"${PS1-}\" == *\"$__kofterm_mark\" ]] || PS1=\"${PS1-}$__kofterm_mark\"; [[ \"${PS2-}\" == *\"$__kofterm_more\" ]] || PS2=\"${PS2-}$__kofterm_more\"; [[ \"${PS0-}\" == *\"$__kofterm_start\" ]] || PS0=\"${PS0-}$__kofterm_start\"; __kofterm_hook; } 2>/dev/null; }\n" +
         "__kofterm_hook\n" +
         extra
 }

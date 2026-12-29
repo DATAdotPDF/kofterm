@@ -438,6 +438,7 @@ class Session {
     onPrompt(Int status, String dir, Boolean root) {
         lastStatus = status
         more = false
+        taken = false
         vt.wantsPaste = false
         cwd = dir
         recipes.asRoot = root
@@ -465,6 +466,10 @@ class Session {
         searching = false
         picking = false
         ed.set(draftAfterClear)
+        linesBack = 0L
+        if (draftAfterClear.contains("\n")) {
+            linesBack = stNow()
+        }
         draftAfterClear = ""
         startRow = vt.cy
         startCol = vt.cx
@@ -1297,8 +1302,20 @@ class Session {
 
     // Enter: a linha vai para o bash. O eco do terminal do bash a escreve no emulador,
     // na mesma posicao em que ela estava desenhada.
+    // Quando linhas coladas voltaram ao editor (0: nenhuma). Um Enter dado antes de elas estarem a
+    // vista era de outro comando: por um segundo, ele so avisa.
+    Long linesBack = 0L
+
     submit() {
         var line = ed.line
+        if (linesBack > 0L && line.contains("\n") && stNow() - linesBack < 1000L) {
+            ed.end()
+            notice = tr("As linhas coladas voltaram. Nada rodou. Confira e aperte Enter de novo.",
+                "The pasted lines are back. Nothing ran. Check them and press Enter again.")
+            render()
+            return
+        }
+        linesBack = 0L
         if (cutLine && trimmed(line).length() > 0) {
             cutLine = false
             ed.end()
@@ -1415,6 +1432,49 @@ class Session {
         if (k.code < 2048) { return 2 }
         if (k.code < 65536) { return 3 }
         return 4
+    }
+
+    // Outro programa tomou o teclado sem o bash avisar que comecou um comando: quem le pode ser o
+    // proprio bash, que rodaria o que chegasse com um fim de linha.
+    Boolean taken = false
+
+    // Texto colado nesse estado. Varias linhas voltam no prompt, a espera do Enter; uma so (uma senha)
+    // vai para o programa, sem o fim de linha que veio junto.
+    keepPasted() {
+        var text = ""
+        var ks = pasted
+        var last = ks.size
+        while (last > 0 && lineEnd(ks.get(last - 1))) {
+            last = last - 1
+        }
+        var lines = false
+        var i = 0
+        while (i < last) {
+            lines = lines || lineEnd(ks.get(i))
+            i = i + 1
+        }
+        pasted = listOf<Key>()
+        i = 0
+        while (i < last) {
+            var k = ks.get(i)
+            if (!lines) {
+                pasted.add(k)
+            } else if (lineEnd(k)) {
+                if (k.code != 10 || i == 0 || ks.get(i - 1).code != 13) { // \r\n e um fim de linha so
+                    text = text + "\n"
+                }
+            } else if (k.kind == K.CHAR && k.code >= 32) {
+                text = text + codepointToString(k.code)
+            }
+            i = i + 1
+        }
+        if (lines) {
+            draftAfterClear = draftAfterClear + text
+        }
+    }
+
+    Boolean lineEnd(Key k) {
+        return k.kind == K.ENTER || k.kind == K.CHAR && (k.code == 10 || k.code == 13)
     }
 
     // O programa que abriu e quem quer o texto colado (uma senha, uma pergunta): entrega a ele.
@@ -1609,6 +1669,9 @@ class Session {
             return late
         }
         var out = listOf(27, 91, 50, 48, 48, 126)
+        if (ed.line.contains("\n")) {
+            out.add(10) // em linha propria: grudada na ultima, mudaria o comando dela
+        }
         for (var b in late) {
             out.add(b)
         }
@@ -1730,12 +1793,15 @@ class Session {
             }
             if (k.kind == K.PASTE_START) {
                 // com a senha ja sendo pedida, o texto colado e dela
-                holdPaste = !editing && ttyEchoes(master) && !ttyIsRaw(master)
+                holdPaste = !editing && (taken || ttyEchoes(master) && !ttyIsRaw(master))
                 i = i + 1
                 continue
             }
             if (k.kind == K.PASTE_END) {
                 holdPaste = false
+                if (taken && !editing) {
+                    keepPasted()
+                }
                 releasePaste()
                 i = i + 1
                 continue
@@ -2040,6 +2106,7 @@ class Session {
         }
         noteHidden(code, ttyIsRaw(master), ttyEchoes(master))
         if (k.kind == K.CTRL_C) {
+            draftAfterClear = ""
             dropQueue()
         }
         if (k.kind == K.ENTER) {

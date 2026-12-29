@@ -358,6 +358,24 @@ StSession stStart(String exe, String home) {
 }
 
 // Apaga a pasta temporária (só o que o próprio teste criou).
+// A janela ainda responde? Pergunta mais de uma vez: o que se digita com o eco desligado, antes de o
+// prompt voltar, e jogado fora como uma senha, e numa maquina lenta o prompt demora. Nao descarta a saida.
+Boolean stAnswers(StSession s, Int n) {
+    var i = 0
+    while (i < 6) {
+        s.send("echo VIVO_$((" + (n - 1) + "+1))\r")
+        var by = stNow() + 1500L
+        while (stNow() < by) {
+            if (s.out.contains("VIVO_" + n)) {
+                return true
+            }
+            s.pump(50)
+        }
+        i = i + 1
+    }
+    return false
+}
+
 stCleanup(String home, String base) {
     var data = home + "/.local/share/kofterm"
     for (var f in listFiles(data, "")) {
@@ -367,6 +385,8 @@ stCleanup(String home, String base) {
     rmdir(home + "/.local/share")
     rmdir(home + "/.local")
     unlink(home + "/.bash_history")
+    unlink(home + "/.bashrc")
+    unlink(home + "/xt")
     rmdir(home)
     rmdir(base)
 }
@@ -543,9 +563,10 @@ Int runSelftest() {
     s.settle(200)
     s.send("echo ab")
     s.settle(1200)
-    s.send("c$((1+1))\r")
-    rep.check(s.expect("abc2", 5000), "digitar antes do prompt com set -x", "o começo da linha se perdeu")
-    s.settle(300)
+    s.send("c$((1+1)) > \"$HOME/xt\"\r")
+    s.settle(800)
+    var traced = loadLines(home + "/xt") // na tela, o rastro mostraria o texto mesmo com o comando estragado
+    rep.check(traced.size == 1 && traced.get(0) == "abc2", "digitar antes do prompt com set -x", "o comando se perdeu ou mudou")
     s.send("set +x\r")
     s.settle(600)
     // o KofTerm para por mais de 2 s (uma VM em pausa) bem quando o gancho espera a resposta dele
@@ -572,8 +593,23 @@ Int runSelftest() {
     s.settle(600)
     s.send("\u0003stty echo\r")
     s.settle(800)
-    s.send("echo VIVO_$((40+20))\r")
-    rep.check(!ran && s.expect("VIVO_60", 5000) && !s.out.contains("COLE_59"), "texto colado quando um programa toma o teclado", "rodou sem Enter, ou a janela parou")
+    rep.check(!ran && stAnswers(s, 60) && !s.out.contains("COLE_59"), "texto colado quando um programa toma o teclado", "rodou sem Enter, ou a janela parou")
+    s.settle(600)
+    // colado depois de o programa desligar o eco: parecia a resposta a uma senha, e o bash rodava a
+    // primeira linha na hora
+    s.send(taker)
+    s.settle(1800)
+    s.out = ""
+    s.send("\u001b[200~echo COLE_$((40+30))\necho fim\u001b[201~")
+    s.settle(1200)
+    var ran3 = s.out.contains("COLE_70")
+    s.send("\u0003")
+    s.settle(800)
+    s.send("\u0003stty echo\r")
+    s.settle(800)
+    s.send("stty echo\r")
+    s.settle(800)
+    rep.check(!ran3 && stAnswers(s, 71) && !s.out.contains("COLE_70"), "texto colado com o eco já desligado", "rodou sem Enter, ou a janela parou")
     s.settle(600)
     // o mesmo, com o Ctrl+C e o comando seguinte logo em seguida, antes de o prompt voltar
     s.send(taker)
@@ -586,13 +622,7 @@ Int runSelftest() {
     s.send("\u0003")
     s.send("\u0003stty echo\r")
     s.settle(1200)
-    s.send("echo VIVO_$((40+27))\r")
-    var by2 = stNow() + 5000L
-    while (stNow() < by2 && !s.out.contains("VIVO_67")) {
-        s.pump(50)
-    }
-    // sem expect, que descartaria o que veio antes
-    rep.check(s.out.contains("VIVO_67") && !s.out.contains("COLE_66"), "Ctrl+C descarta o texto colado que voltaria", "rodou com o Enter seguinte, ou a janela parou")
+    rep.check(stAnswers(s, 67) && !s.out.contains("COLE_66"), "Ctrl+C descarta o texto colado que voltaria", "rodou com o Enter seguinte, ou a janela parou")
     s.settle(600)
     s.send("stty echo\r") // o de cima, digitado sem eco, foi descartado como uma senha
     s.settle(800)
@@ -611,8 +641,7 @@ Int runSelftest() {
     ran = s.out.contains("COLE_61") || s.out.contains("COLE_62")
     s.send("\u0003")
     s.settle(600)
-    s.send("echo VIVO_$((40+24))\r")
-    rep.check(!ran && s.expect("VIVO_64", 5000), "Enter de outro comando não roda o texto colado", "rodou, ou a janela parou")
+    rep.check(!ran && stAnswers(s, 64) && !s.out.contains("COLE_61"), "Enter de outro comando não roda o texto colado", "rodou, ou a janela parou")
     s.settle(600)
     // 4g. o mesmo com o F1 aberto: a aba fecha e a saída aparece
     s.send(taker)
@@ -628,6 +657,32 @@ Int runSelftest() {
     s.send("exit\r")
     s.waitExit(10000)
     s.finish()
+
+    // 4h. as linhas coladas voltam depois de um PROMPT_COMMAND lento, e o Enter de um comando digitado
+    // durante ele não as roda
+    saveFile(rcFile, "PROMPT_COMMAND='sleep 0.5'\n")
+    s = stStart(exe, home)
+    s.settle(1200)
+    s.send(taker)
+    s.settle(900)
+    s.send("\u001b[200~echo COLE_$((40+28))\necho fim\u001b[201~")
+    s.settle(1500)
+    s.out = ""
+    s.send(" ")
+    s.settle(200)
+    s.send("\r")
+    s.settle(150)
+    s.send("echo OUTRO\r")
+    s.settle(2500)
+    var early2 = s.out.contains("COLE_68")
+    var shown = s.out.contains("COLE_$((40+28))")
+    s.send("\u0003")
+    s.settle(1200)
+    rep.check(!early2 && shown && stAnswers(s, 69) && !s.out.contains("COLE_68"), "Enter antes de as linhas coladas voltarem", "rodou, não voltaram, ou a janela parou")
+    s.send("exit\r")
+    s.waitExit(10000)
+    s.finish()
+    unlink(rcFile)
 
     // 5 a 12 numa sessão só
     s = stStart(exe, home)

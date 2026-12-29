@@ -282,6 +282,7 @@ main() {
                                 i = i + 1L
                             } else if (r == Feed.MARK && scanner.asksStart()) {
                                 hasStart = true
+                                session.taken = false
                                 lineWaits = false
                                 if (session.editing) {
                                     // o bash roda uma linha que nao saiu do editor: o teclado e dela
@@ -458,6 +459,7 @@ Boolean takenOver(Session session, Int master, Boolean promptEcho) {
         return false
     }
     session.giveUp()
+    session.taken = true
     return true
 }
 
