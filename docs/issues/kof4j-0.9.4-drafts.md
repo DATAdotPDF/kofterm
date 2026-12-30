@@ -1,29 +1,26 @@
-# Rascunhos de issues para KofLang/Kof4j, KofTerm 0.9.4
+# Issues do KofTerm 0.9.4 e 0.9.5 no KofLang/Kof4j
 
-**Nada daqui foi enviado.** São 10 rascunhos, na ordem sugerida de envio, para o Pedro ler antes.
+São 10 issues, enviadas em 29/12/2026 depois de o Pedro aprovar. O texto publicado é este, com uma saudação na primeira e uma frase de fecho em todas.
 
 Todos foram reproduzidos em 29/12/2026 com o KOF 0.9.0, o pacote mais novo publicado. Os programas e as saídas são os que rodaram. O código da `main` (26/12) e da `lab` do KOF também foi conferido: os trechos apontados como causa não mudaram depois do pacote. As causas são suspeitas, por leitura do código, sem teste de correção.
 
-| Nº | Assunto | Alvo |
+| Issue | Assunto | Alvo |
 |---|---|---|
-| 1 | `time.collect()` com `spawn` apaga dados em uso | native |
-| 2 | `readFile` e `readLine` sem a verificação de null | native e JVM |
-| 3 | `indexOf`, `lastIndexOf` e `split` quadráticos | native |
-| 4 | `time.collect()` falha ao executar | JVM |
-| 5 | Memória cresce 1 MB por coleta | native |
-| 6 | Comando desconhecido termina com código 0 | CLI |
-| 7 | UTF-8 inválido: respostas diferentes e leitura além do fim | native |
-| 8 | PKG006 indica arquivo que existe; `kof test` sem dica | CLI |
-| 9 | `contains` com `\u0000` responde errado | native |
-| 10 | Documentar que `extern` não libera o texto do C | documentação |
+| [Kof4j#1261](https://github.com/KofLang/Kof4j/issues/1261) | `time.collect()` com `spawn` apaga dados em uso | native |
+| [Kof4j#1262](https://github.com/KofLang/Kof4j/issues/1262) | `readFile` e `readLine` sem a verificação de null | native e JVM |
+| [Kof4j#1263](https://github.com/KofLang/Kof4j/issues/1263) | `indexOf`, `lastIndexOf` e `split` quadráticos | native |
+| [Kof4j#1264](https://github.com/KofLang/Kof4j/issues/1264) | `time.collect()` falha ao executar | JVM |
+| [Kof4j#1265](https://github.com/KofLang/Kof4j/issues/1265) | Memória cresce 1 MB por coleta | native |
+| [Kof4j#1266](https://github.com/KofLang/Kof4j/issues/1266) | Comando desconhecido termina com código 0 | CLI |
+| [Kof4j#1267](https://github.com/KofLang/Kof4j/issues/1267) | UTF-8 inválido: respostas diferentes e leitura além do fim | native |
+| [Kof4j#1268](https://github.com/KofLang/Kof4j/issues/1268) | PKG006 indica arquivo que existe; `kof test` sem dica | CLI |
+| [Kof4j#1269](https://github.com/KofLang/Kof4j/issues/1269) | `contains` com `\u0000` responde errado | native |
+| [Kof4j#1270](https://github.com/KofLang/Kof4j/issues/1270) | Documentar que `extern` não libera o texto do C | documentação |
 
-Os rascunhos 1 e 4 afetam o contorno do 5; por isso convém enviar os três juntos. Ao enviar, vale trocar "relato separado" pelo número da issue.
-
-Cada issue pode começar com a saudação usada nas anteriores e terminar com a frase de disponibilidade para testar correções. Os itens do checklist descrevem o que foi feito na preparação; confira antes de enviar.
 
 ---
 
-## Rascunho 1
+## [Kof4j#1261](https://github.com/KofLang/Kof4j/issues/1261)
 
 **Título:** [native] `time.collect()` com um `spawn` em andamento apaga dados que a outra tarefa ainda usa
 
@@ -37,7 +34,7 @@ A `docs/spec/memory-safety.md` (C-04) já registra que as pilhas das tarefas nã
 
 ### Target
 
-Native. A JVM não pôde ser comparada com o mesmo programa, porque `time.collect()` falha nela (relato separado).
+Native. A JVM não pôde ser comparada com o mesmo programa, porque `time.collect()` falha nela ([Kof4j#1264](https://github.com/KofLang/Kof4j/issues/1264)).
 
 ### Kof version
 
@@ -127,7 +124,7 @@ Real bug
 
 ---
 
-## Rascunho 2
+## [Kof4j#1262](https://github.com/KofLang/Kof4j/issues/1262)
 
 **Título:** `readFile()` e `readLine()` podem devolver null, mas o compilador não exige a verificação (SEM049)
 
@@ -212,7 +209,7 @@ Real bug
 
 ---
 
-## Rascunho 3
+## [Kof4j#1263](https://github.com/KofLang/Kof4j/issues/1263)
 
 **Título:** [native] `indexOf`, `lastIndexOf` e `split` com texto de duas letras têm custo quadrático
 
@@ -306,7 +303,7 @@ Target divergence
 
 ---
 
-## Rascunho 4
+## [Kof4j#1264](https://github.com/KofLang/Kof4j/issues/1264)
 
 **Título:** `time.collect()` compila para a JVM, mas falha ao executar com NoClassDefFoundError: kof/time/Time
 
@@ -385,7 +382,7 @@ Real bug
 
 ---
 
-## Rascunho 5
+## [Kof4j#1265](https://github.com/KofLang/Kof4j/issues/1265)
 
 **Título:** [native] A memória cresce cerca de 1 MB a cada coleta em um programa que só cria objetos temporários
 
@@ -458,7 +455,7 @@ Pico de memória residente, medido com `ru_maxrss`.
 
 Um programa pequeno ocupa cerca de 12,5 MB na mesma máquina. Na JVM, o mesmo programa com 12 milhões de voltas terminou normalmente, com pico de 72 MB, que inclui a própria JVM.
 
-**Contorno:** chamar `time.collect()` nas pausas do programa. Só serve para programas sem `spawn` e fora da JVM (relatos separados).
+**Contorno:** chamar `time.collect()` nas pausas do programa. Só serve para programas sem `spawn` e fora da JVM ([Kof4j#1261](https://github.com/KofLang/Kof4j/issues/1261) e [Kof4j#1264](https://github.com/KofLang/Kof4j/issues/1264)).
 
 **Suspeita de causa, por leitura do código:** em `RuntimeMemory.java`, quando nenhum bloco livre serve, `kof_alloc` só coleta se a memória já avançou 1 MiB desde a última coleta. Assim, cada nova coleta exige 1 MiB novo, mesmo quando quase tudo é lixo. Contar os bytes alocados desde a última coleta, e não só o avanço da memória, manteria o ganho da #781 sem esse crescimento.
 
@@ -483,7 +480,7 @@ Real bug
 
 ---
 
-## Rascunho 6
+## [Kof4j#1266](https://github.com/KofLang/Kof4j/issues/1266)
 
 **Título:** Comando desconhecido na CLI, como `kof --version`, termina com código de saída 0
 
@@ -553,7 +550,7 @@ Contract ambiguity
 
 ---
 
-## Rascunho 7
+## [Kof4j#1267](https://github.com/KofLang/Kof4j/issues/1267)
 
 **Título:** [native] Texto com UTF-8 inválido: `contains` e `indexOf` discordam e `substring` copia bytes além do fim
 
@@ -653,7 +650,7 @@ Target divergence
 
 ---
 
-## Rascunho 8
+## [Kof4j#1268](https://github.com/KofLang/Kof4j/issues/1268)
 
 **Título:** Mensagem do PKG006 indica um arquivo que existe, e `kof test` não explica como usar classes de outro arquivo
 
@@ -753,7 +750,7 @@ Contract ambiguity
 
 ---
 
-## Rascunho 9
+## [Kof4j#1269](https://github.com/KofLang/Kof4j/issues/1269)
 
 **Título:** [native] `contains` pode responder true para um texto que não está lá, quando a busca tem `\u0000`
 
@@ -836,7 +833,7 @@ Target divergence
 
 ---
 
-## Rascunho 10 (pedido de documentação, modelo `documentation.yml`)
+## [Kof4j#1270](https://github.com/KofLang/Kof4j/issues/1270) (pedido de documentação, modelo `documentation.yml`)
 
 **Título:** [docs] Avisar que um `extern` que devolve `String` não libera o texto criado pelo C
 

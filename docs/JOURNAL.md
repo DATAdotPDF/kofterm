@@ -280,7 +280,7 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 - A limit of 7,000 KB in the stress test let the missing memory cleanup pass in 3 of 6 five-minute runs. It is now 5,000 KB, with 140 KB for each round.
 
 ### KOF
-- Ten drafts for Kof4j are in [issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md), not sent yet.
+- Ten new reports were sent: Kof4j #1261 to #1270 (see [KOF_FINDINGS.md](KOF_FINDINGS.md)).
 
 ### Not solved
 - In two-hour runs the rounds get about 50% slower, cause not found.

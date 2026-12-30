@@ -37,8 +37,8 @@ Velocidade e memória do KofTerm são praticamente iguais nos três. Pedido de u
 
 ## Situação em 29/12/2026, com o KOF 0.9.0
 
-O pacote de 25/12/2026 ainda é o mais novo publicado. Os achados sem número de issue têm rascunho pronto e **não foram
-enviados**: [docs/issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md).
+O pacote de 25/12/2026 ainda é o mais novo publicado. Os textos das issues #1261 a #1270,
+enviadas em 29/12/2026, estão em [docs/issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md).
 
 | Achado | Situação no 0.9.0 |
 |---|---|
@@ -46,16 +46,16 @@ enviados**: [docs/issues/kof4j-0.9.4-drafts.md](issues/kof4j-0.9.4-drafts.md).
 | 5, 8, 9 e 10 | relatados, abertos (#1256 a #1259) |
 | 6 | corrigido; não precisa de relato |
 | 7 | continua; o KOF já o registra como defeito conhecido (43) |
-| 11 | continua; rascunho 5 |
-| 12 | é regra do KOF, pouco documentada; rascunho 10 |
-| 13 | `indexOf`, `lastIndexOf` e `split` quadráticos; rascunho 3 |
-| 14 | `time.collect()` com `spawn` apaga dados em uso; rascunho 1 |
-| 15 | `time.collect()` falha na JVM; rascunho 4 |
-| 16 | `readFile` e `readLine` sem verificação de null; rascunho 2 |
-| 17 | UTF-8 inválido; rascunho 7 |
-| 18 | `contains` com `\u0000` responde errado; rascunho 9 |
-| 19 | `kof test` e classes de outros arquivos: regra do KOF; mensagem do PKG006 errada, rascunho 8 |
-| 20 | comando desconhecido termina com código 0; rascunho 6 |
+| 11 | continua; [Kof4j#1265](https://github.com/KofLang/Kof4j/issues/1265) |
+| 12 | é regra do KOF, pouco documentada; [Kof4j#1270](https://github.com/KofLang/Kof4j/issues/1270) |
+| 13 | `indexOf`, `lastIndexOf` e `split` quadráticos; [Kof4j#1263](https://github.com/KofLang/Kof4j/issues/1263) |
+| 14 | `time.collect()` com `spawn` apaga dados em uso; [Kof4j#1261](https://github.com/KofLang/Kof4j/issues/1261) |
+| 15 | `time.collect()` falha na JVM; [Kof4j#1264](https://github.com/KofLang/Kof4j/issues/1264) |
+| 16 | `readFile` e `readLine` sem verificação de null; [Kof4j#1262](https://github.com/KofLang/Kof4j/issues/1262) |
+| 17 | UTF-8 inválido; [Kof4j#1267](https://github.com/KofLang/Kof4j/issues/1267) |
+| 18 | `contains` com `\u0000` responde errado; [Kof4j#1269](https://github.com/KofLang/Kof4j/issues/1269) |
+| 19 | `kof test` e classes de outros arquivos: regra do KOF; mensagem do PKG006 errada, [Kof4j#1268](https://github.com/KofLang/Kof4j/issues/1268) |
+| 20 | comando desconhecido termina com código 0; [Kof4j#1266](https://github.com/KofLang/Kof4j/issues/1266) |
 
 Também corrigidos: a falha ao iniciar (#1220), o `trim()` de texto vazio, a lentidão do `charAt` (#1237), `Buffer(U8)`
 como parâmetro de função comum e o `kof build` de projeto com `package`, que passou a aceitar `--module-root` (#1227).
@@ -219,7 +219,7 @@ causa da lentidão ao colar linhas longas. **Contorno:** recortar com `substring
 
 ---
 
-## 11. A memória do native cresce para sempre, 1 MB por limpeza (rascunho 5)
+## 11. A memória do native cresce para sempre, 1 MB por limpeza (Kof4j#1265)
 
 Um laço que só cria objetos e os abandona, medido em 28/12/2026 com o KOF 0.9.0:
 
@@ -250,51 +250,51 @@ cada chamada deixa a cópia do C para trás: 12 milhões de chamadas passaram de
 **Contorno:** `memmove(d, s, n): String`, que devolve o próprio `d`, e depois `free(d)` (`textAt` em
 `00_libc.kf`): 1,6 milhão de cópias sem crescer.
 A regra já aparece nos documentos internos do KOF (`ffi-abi-structs.md`, D6-5), mas não nas páginas que ensinam
-`extern`. A JVM se comporta igual. Pedido de documentação no rascunho 10.
+`extern`. A JVM se comporta igual. Pedido de documentação na [Kof4j#1270](https://github.com/KofLang/Kof4j/issues/1270).
 
 ---
 
-## 13. `indexOf`, `lastIndexOf` e `split` ficam quadráticos (native, rascunho 3)
+## 13. `indexOf`, `lastIndexOf` e `split` ficam quadráticos (native, Kof4j#1263)
 
 Uma busca sem resultado em 65 mil letras leva cerca de 1,8 s; em 16 mil, 0,1 s. O `contains` leva menos de 1 ms, e a JVM
 também. A rotina que converte posição em byte recomeça do início a cada posição. O `split` com separador de duas letras
 usa a mesma busca (2,6 s em 65 mil letras). No KofTerm, o autoteste gastava 45 s em 300 mil linhas.
 **Contorno:** `contains` antes do `indexOf` (`expect`, em `selftest.kf`).
 
-## 14. `time.collect()` com `spawn` em andamento apaga dados em uso (native, rascunho 1)
+## 14. `time.collect()` com `spawn` em andamento apaga dados em uso (native, Kof4j#1261)
 
 A limpeza não olha a pilha das outras tarefas. A limpeza automática se desliga depois do primeiro `spawn`, mas a manual
 não: uma lista de 300 itens da tarefa virou a lista de 3.000 itens do `main`, sem erro, em 10 de 10 execuções.
 **No KofTerm:** não ocorre, porque o programa não usa `spawn`. Se um dia usar, o `time.collect()` do `main.kf` tem de sair.
 
-## 15. `time.collect()` falha na JVM (rascunho 4)
+## 15. `time.collect()` falha na JVM (Kof4j#1264)
 
 Compila, mas ao executar dá `NoClassDefFoundError: kof/time/Time`. O KofTerm só roda no native e não é afetado.
 
-## 16. `readFile` e `readLine` devolvem null sem o compilador avisar (rascunho 2)
+## 16. `readFile` e `readLine` devolvem null sem o compilador avisar (Kof4j#1262)
 
 A referência diz `String?`, mas usar o resultado sem verificar compila. Com null, o native termina com falha de
 segmentação (139) e a JVM com `NullPointerException`. `File(...).readText()` é recusado corretamente (SEM049).
 O KofTerm não usa essas funções.
 
-## 17. UTF-8 inválido: `contains` e `indexOf` discordam, e `substring` lê além do fim (native, rascunho 7)
+## 17. UTF-8 inválido: `contains` e `indexOf` discordam, e `substring` lê além do fim (native, Kof4j#1267)
 
 Com os bytes `a 342 b c`, `contains("bc")` é true e `indexOf("bc")` é -1. Com `x y 342`, a última letra sai com dois bytes
 que não são do texto. Com `x y 360`, `substring` encerra o programa.
 **Contorno:** `cleanUtf8`, em `storage.kf`, e o `if (at < 0)` do `expect`, em `selftest.kf`.
 
-## 18. `contains` com `\u0000` responde errado (native, rascunho 9)
+## 18. `contains` com `\u0000` responde errado (native, Kof4j#1269)
 
 `"ab".contains("b\u0000")` é true no native e false na JVM: a comparação passa do fim do texto.
 
-## 19. `kof test arquivo.kf` não enxerga as classes dos outros arquivos (regra do KOF, rascunho 8)
+## 19. `kof test arquivo.kf` não enxerga as classes dos outros arquivos (regra do KOF, Kof4j#1268)
 
 É proposital: cada arquivo é testado como um programa separado. A forma suportada é `package`, `import` e
 `kof test --module-root src src/app/calc.kf`; no 0.9.0, `kof build` do mesmo projeto também funciona. Sem `package`, não há
-saída: `import lib` dá PKG006 dizendo que esperava `lib.kf` na raiz, onde o arquivo está. O rascunho pede a correção da
+saída: `import lib` dá PKG006 dizendo que esperava `lib.kf` na raiz, onde o arquivo está. A issue pede a correção da
 mensagem e uma dica. **No KofTerm:** as cópias de `vtCut`, `ixCut` e outras podem acabar se o projeto passar a usar `package`.
 
-## 20. Comando desconhecido termina com código 0 (rascunho 6)
+## 20. Comando desconhecido termina com código 0 (Kof4j#1266)
 
 O comando certo é `kof version`, que funciona. O defeito é que `kof --version`, ou qualquer comando inexistente, escreve
 `unknown: ...` e termina com código 0, como se tivesse dado certo.
