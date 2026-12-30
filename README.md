@@ -44,7 +44,7 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
 
 <p align="center">
   <a href="https://cdn.jsdelivr.net/gh/DATAdotPDF/kofterm@main/site/media/kofterm_nova_formula.mp4"><img src="site/media/kofterm_nova_formula_card.jpg" width="640" alt="KOFI, the KofTerm mascot, holding a Brazilian flag next to a sign that reads: 100% offline, made in KOF"></a><br>
-  <a href="https://cdn.jsdelivr.net/gh/DATAdotPDF/kofterm@main/site/media/kofterm_nova_formula.mp4"><b>▶ Watch the 0.9.5 commercial</b></a> (1:44, in Portuguese) · <a href="https://datadotpdf.github.io/kofterm/#primeiro-comercial">the first one</a>
+  <a href="https://cdn.jsdelivr.net/gh/DATAdotPDF/kofterm@main/site/media/kofterm_nova_formula.mp4"><b>▶ Watch the 0.9.5 commercial</b></a> (1:44, in Portuguese) · <a href="https://datadotpdf.github.io/kofterm/#video">the first one</a>
 </p>
 
 ---

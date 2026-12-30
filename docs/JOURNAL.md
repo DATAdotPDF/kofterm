@@ -309,7 +309,7 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 ## 30/12/2026: the 0.9.5 commercial and KOFI, the mascot
 
 ### What was made
-- A 1:44 commercial, "Nova Fórmula", in 1080p, on the [site](https://datadotpdf.github.io/kofterm/nova-formula/) and in the 0.9.5 release. The first commercial stays on the site.
+- A 1:44 commercial, "Nova Fórmula", in 1080p: [watch it here](https://cdn.jsdelivr.net/gh/DATAdotPDF/kofterm@main/site/media/kofterm_nova_formula.mp4) or get the file from the [0.9.5 release](https://github.com/DATAdotPDF/kofterm/releases/tag/v0.9.5). The [site](https://datadotpdf.github.io/kofterm/#video) keeps the first commercial; its new version is ready in `site/`, waiting for GitHub to publish it.
 - KOFI, a living software box, now the mascot. It is an original model with a skeleton in Blender, so it can act in future videos.
 - The production kit is in [video/](../video/README.md) and the working rules are in [a skill](../.claude/skills/video-kofterm/SKILL.md) that Claude Code loads by itself.
 
