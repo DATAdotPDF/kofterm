@@ -1,0 +1,254 @@
+# kofterm-contrib v1
+# Gerado pelo KofTerm 0.9.1. Leia antes de enviar: so comandos genericos e marcadores.
+L 7 cd <PATH>
+F 7 home cd
+L 3 ls -la
+F 21 git ls
+L 3 ls -lh
+T 3 ls -la => ls -lh
+L 3 ls -1
+T 3 ls -lh => ls -1
+L 3 ls <FILE>
+T 3 ls -1 => ls <FILE>
+L 3 cat <FILE>
+T 3 ls <FILE> => cat <FILE>
+F 17 git cat
+L 3 cat <FILE> <FILE> > <FILE>
+T 3 cat <FILE> => cat <FILE> <FILE> > <FILE>
+L 3 head -n <NUM> <FILE>
+T 3 cat <FILE> <FILE> > <FILE> => head -n <NUM> <FILE>
+F 3 git head
+L 3 tail -n <NUM> <FILE>
+T 3 head -n <NUM> <FILE> => tail -n <NUM> <FILE>
+F 3 git tail
+L 3 wc -l <FILE>
+T 3 tail -n <NUM> <FILE> => wc -l <FILE>
+F 3 git wc
+L 3 sort -u <FILE>
+T 3 wc -l <FILE> => sort -u <FILE>
+F 6 git sort
+L 3 sort <FILE> | uniq -c
+T 3 sort -u <FILE> => sort <FILE> | uniq -c
+L 3 grep -rn <STR> .
+T 3 sort <FILE> | uniq -c => grep -rn <STR> .
+F 9 git grep
+L 3 grep <ARG> <PATH>
+T 3 grep -rn <STR> . => grep <ARG> <PATH>
+L 3 grep -w <NUM> <PATH>
+T 3 grep <ARG> <PATH> => grep -w <NUM> <PATH>
+L 3 find . -name <STR>
+T 3 grep -w <NUM> <PATH> => find . -name <STR>
+F 6 git find
+L 3 find . -type <ARG> | wc -l
+T 3 find . -name <STR> => find . -type <ARG> | wc -l
+L 3 mkdir -p <PATH>
+T 3 find . -type <ARG> | wc -l => mkdir -p <PATH>
+F 3 git mkdir
+L 3 touch <FILE>
+T 3 mkdir -p <PATH> => touch <FILE>
+F 3 git touch
+L 3 cp <FILE> <FILE>
+T 3 touch <FILE> => cp <FILE> <FILE>
+F 6 git cp
+L 3 cp -r <ARG> <ARG>
+T 3 cp <FILE> <FILE> => cp -r <ARG> <ARG>
+L 3 mv <FILE> <FILE>
+T 3 cp -r <ARG> <ARG> => mv <FILE> <FILE>
+F 3 git mv
+L 3 rm <FILE>
+T 3 mv <FILE> <FILE> => rm <FILE>
+F 3 git rm
+L 3 ln -sf <FILE> <ARG>
+T 3 rm <FILE> => ln -sf <FILE> <ARG>
+F 3 git ln
+L 3 chmod <NUM> <FILE>
+T 3 ln -sf <FILE> <ARG> => chmod <NUM> <FILE>
+F 6 git chmod
+L 3 chmod <NUM> <ARG>
+T 3 chmod <NUM> <FILE> => chmod <NUM> <ARG>
+L 3 stat -c <ARG> <FILE>
+T 3 chmod <NUM> <ARG> => stat -c <ARG> <FILE>
+F 3 git stat
+L 3 du -sh <ARG>
+T 3 stat -c <ARG> <FILE> => du -sh <ARG>
+F 3 git du
+L 3 df -h <PATH>
+T 3 du -sh <ARG> => df -h <PATH>
+F 3 git df
+L 3 tar -czf <FILE> <ARG>
+T 3 df -h <PATH> => tar -czf <FILE> <ARG>
+F 6 git tar
+L 3 tar -tzf <FILE>
+T 3 tar -czf <FILE> <ARG> => tar -tzf <FILE>
+L 3 file <FILE>
+T 3 tar -tzf <FILE> => file <FILE>
+F 6 git file
+L 3 file <PATH>
+T 3 file <FILE> => file <PATH>
+L 3 sha256sum <FILE>
+F 3 git sha256sum
+L 3 md5sum <FILE>
+T 3 sha256sum <FILE> => md5sum <FILE>
+F 3 git md5sum
+L 3 echo <STR> | tr <STR> <STR>
+T 3 md5sum <FILE> => echo <STR> | tr <STR> <STR>
+F 22 git echo
+L 3 echo -n <STR> | base64
+T 3 echo <STR> | tr <STR> <STR> => echo -n <STR> | base64
+L 3 echo <STR> | base64 -d
+T 3 echo -n <STR> | base64 => echo <STR> | base64 -d
+L 3 xxd <FILE>
+T 3 echo <STR> | base64 -d => xxd <FILE>
+F 3 git xxd
+L 3 diff -u <FILE> <FILE>
+T 3 xxd <FILE> => diff -u <FILE> <FILE>
+F 3 git diff
+L 3 cut <ARG> -f1 <PATH> | head -n <NUM>
+T 3 diff -u <FILE> <FILE> => cut <ARG> -f1 <PATH> | head -n <NUM>
+F 3 git cut
+L 3 awk <ARG> <STR> <PATH>
+T 3 cut <ARG> -f1 <PATH> | head -n <NUM> => awk <ARG> <STR> <PATH>
+F 3 git awk
+L 3 sed <STR> <FILE>
+T 3 awk <ARG> <STR> <PATH> => sed <STR> <FILE>
+F 6 git sed
+L 3 sed -n <STR> <FILE>
+T 3 sed <STR> <FILE> => sed -n <STR> <FILE>
+L 3 echo <STR> | tee -a <FILE>
+T 3 sed -n <STR> <FILE> => echo <STR> | tee -a <FILE>
+L 3 ls <PATH> | xargs -n <NUM> echo | tail -n <NUM>
+T 3 echo <STR> | tee -a <FILE> => ls <PATH> | xargs -n <NUM> echo | tail -n <NUM>
+L 3 whoami
+T 3 ls <PATH> | xargs -n <NUM> echo | tail -n <NUM> => whoami
+F 3 git whoami
+L 3 id
+T 3 whoami => id
+F 3 git id
+L 3 groups
+T 3 id => groups
+F 3 git groups
+L 3 uname -a
+T 3 groups => uname -a
+F 3 git uname
+L 3 hostname
+T 3 uname -a => hostname
+F 3 git hostname
+L 3 uptime
+T 3 hostname => uptime
+F 3 git uptime
+L 3 free -h
+T 3 uptime => free -h
+F 3 git free
+L 3 lscpu | head -n <NUM>
+T 3 free -h => lscpu | head -n <NUM>
+F 3 git lscpu
+L 3 lsblk
+T 3 lscpu | head -n <NUM> => lsblk
+F 3 git lsblk
+L 3 who
+T 3 lsblk => who
+F 3 git who
+L 3 w
+T 3 who => w
+F 3 git w
+L 3 ps aux | tail -n <NUM>
+T 3 w => ps aux | tail -n <NUM>
+F 3 git ps
+L 3 mount | head -n <NUM>
+T 3 ps aux | tail -n <NUM> => mount | head -n <NUM>
+F 3 git mount
+L 3 timedatectl
+T 3 mount | head -n <NUM> => timedatectl
+F 3 git timedatectl
+L 3 hostnamectl
+T 3 timedatectl => hostnamectl
+F 3 git hostnamectl
+L 3 systemctl status ssh --no-pager
+T 3 hostnamectl => systemctl status ssh --no-pager
+F 6 git systemctl
+L 3 systemctl <ARG> --type=<VAL> --state=<VAL> --no-pager
+T 3 systemctl status ssh --no-pager => systemctl <ARG> --type=<VAL> --state=<VAL> --no-pager
+L 3 crontab -l
+T 3 systemctl <ARG> --type=<VAL> --state=<VAL> --no-pager => crontab -l
+F 3 git crontab
+L 3 alias
+T 3 crontab -l => alias
+F 3 git alias
+L 3 which python3
+T 3 alias => which python3
+F 3 git which
+L 3 python3 --version
+T 3 which python3 => python3 --version
+F 4 git python3
+L 3 echo $HOME
+T 3 python3 --version => echo $HOME
+L 3 echo $PATH
+T 3 echo $HOME => echo $PATH
+L 4 echo <ARG>
+T 3 echo $PATH => echo <ARG>
+L 3 false || echo <STR>
+T 3 echo <ARG> => false || echo <STR>
+F 3 git false
+L 3 true && echo <STR>
+T 3 false || echo <STR> => true && echo <STR>
+F 3 git true
+L 3 ls <ARG>
+T 3 true && echo <STR> => ls <ARG>
+L 3 ls <ARG> 2> <PATH>
+T 3 ls <ARG> => ls <ARG> 2> <PATH>
+L 8 cat <PATH>
+T 3 ls <ARG> 2> <PATH> => cat <PATH>
+T 5 cat <PATH> => cat <PATH>
+L 3 ip -br a
+T 3 cat <PATH> => ip -br a
+F 9 git ip
+L 3 ip r
+T 3 ip -br a => ip r
+L 3 ip neigh
+T 3 ip r => ip neigh
+L 3 ss -tuln
+T 3 ip neigh => ss -tuln
+F 3 git ss
+L 3 ping -c <NUM> <IP>
+T 3 ss -tuln => ping -c <NUM> <IP>
+F 3 git ping
+L 3 nc -zv <IP> <NUM>
+T 3 ping -c <NUM> <IP> => nc -zv <IP> <NUM>
+F 3 git nc
+L 3 curl -sI <URL>
+T 3 nc -zv <IP> <NUM> => curl -sI <URL>
+F 3 git curl
+L 3 ipcalc <PATH>
+T 3 curl -sI <URL> => ipcalc <PATH>
+F 3 git ipcalc
+L 3 git status
+T 3 ipcalc <PATH> => git status
+F 12 git git
+L 3 git add .
+T 3 git status => git add .
+L 3 git log --oneline
+T 3 git add . => git log --oneline
+L 3 git diff --stat
+T 3 git log --oneline => git diff --stat
+L 3 <CMD> <ARG> <ARG> <NUM> <NUM> <ARG> <ARG> echo <STR> <ARG>
+T 3 git diff --stat => <CMD> <ARG> <ARG> <NUM> <NUM> <ARG> <ARG> echo <STR> <ARG>
+F 6 git <CMD>
+L 3 printf <STR>
+T 3 <CMD> <ARG> <ARG> <NUM> <NUM> <ARG> <ARG> echo <STR> <ARG> => printf <STR>
+F 3 git printf
+L 3 <CMD> <NUM> <NUM> | tail -n <NUM>
+T 3 printf <STR> => <CMD> <NUM> <NUM> | tail -n <NUM>
+L 3 cat <ARG> <STR>
+T 3 <CMD> <NUM> <NUM> | tail -n <NUM> => cat <ARG> <STR>
+L 3 history | tail -n <NUM>
+F 3 git history
+T 3 history | tail -n <NUM> => cd <PATH>
+F 6 git cd
+L 3 cd -
+T 3 cd <PATH> => cd -
+L 3 cd ..
+T 3 cd - => cd ..
+L 3 cd <ARG>
+T 3 cd .. => cd <ARG>
+L 3 top
+F 3 git top
