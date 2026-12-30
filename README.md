@@ -42,6 +42,11 @@ Open source, 100% offline and written in <a href="https://koflang.github.io">KOF
   <sub>or Pix (Brazil, Itaú), random key: <code>a6a35680-c2cd-4e0e-ab3d-8c601cc159c4</code></sub>
 </p>
 
+<p align="center">
+  <a href="https://datadotpdf.github.io/kofterm/nova-formula/"><img src="site/media/kofterm_nova_formula_card.jpg" width="640" alt="KOFI, the KofTerm mascot, holding a Brazilian flag next to a sign that reads: 100% offline, made in KOF"></a><br>
+  <a href="https://datadotpdf.github.io/kofterm/nova-formula/"><b>▶ Watch the 0.9.5 commercial</b></a> (1:44, in Portuguese) · <a href="https://datadotpdf.github.io/kofterm/#primeiro-comercial">the first one</a>
+</p>
+
 ---
 
 ```text

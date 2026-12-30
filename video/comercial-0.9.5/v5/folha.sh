@@ -1,0 +1,1 @@
+P=$(cygpath -m "$PWD"); rm -f v5/l.txt; for f in $(echo $1 | tr ',' ' '); do g=v5/f/$(printf %04d $f).jpg; [ -f $g ] && echo "file '$P/$g'" >> v5/l.txt; done; n=$(wc -l < v5/l.txt); ffmpeg -v error -y -f concat -safe 0 -i v5/l.txt -vf "scale=$((1920/$2)):-1,tile=$2x$(( (n+$2-1)/$2 ))" -frames:v 1 v5/folha.jpg; echo $n

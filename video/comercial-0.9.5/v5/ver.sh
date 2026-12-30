@@ -1,0 +1,2 @@
+# bash v5/ver.sh COLUNAS CORTE  -> v5/folha.png com os quadros de v5/t sobre o fundo
+rm -rf v5/c; mkdir v5/c; i=0; for f in $(ls v5/t); do ffmpeg -v error -y -i v5/fundo/normal.png -i v5/t/$f -filter_complex "[1]scale=960:540:flags=bilinear[k];[0][k]overlay,crop=$2,scale=$((1920/$1)):-1" v5/c/$(printf %03d $i).png & i=$((i+1)); [ $((i%8)) = 0 ] && wait; done; wait; ffmpeg -v error -y -framerate 1 -i v5/c/%03d.png -vf "tile=$1x$(( (i+$1-1)/$1 ))" -frames:v 1 v5/folha.png; echo $i

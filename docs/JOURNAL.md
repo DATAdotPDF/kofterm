@@ -303,3 +303,18 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 
 ### Checks
 - `kofterm selftest` has 50 checks. The [human test script](TESTE_HUMANO.md) has a new block, X.
+
+---
+
+## 30/12/2026: the 0.9.5 commercial and KOFI, the mascot
+
+### What was made
+- A 1:44 commercial, "Nova Fórmula", in 1080p, on the [site](https://datadotpdf.github.io/kofterm/nova-formula/) and in the 0.9.5 release. The first commercial stays on the site.
+- KOFI, a living software box, now the mascot. It is an original model with a skeleton in Blender, so it can act in future videos.
+- The production kit is in [video/](../video/README.md) and the working rules are in [a skill](../.claude/skills/video-kofterm/SKILL.md) that Claude Code loads by itself.
+
+### What was learned
+- Four previews were redone because they were rendered before the script and the staging were approved. The order that worked was script, light draft, final render.
+- The sign and the full-screen card were two drawings swapped during a camera move. That caused glitches, moving text and different content on the way back. They are now one drawing, and the camera only moves closer.
+- A mascot that stands still 45% of the time looks weak. At 9%, bouncing to the music and always turned to the subject, it came alive.
+- A check of all 3,112 frames found a sign missing for a few frames, a defect that was also in the approved draft.

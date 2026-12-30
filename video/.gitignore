@@ -1,0 +1,19 @@
+# arquivos gerados: quadros, sons, vídeos e fonte
+**/v5/k/
+**/v5/kf/
+**/v5/f/
+**/v5/s/
+**/v5/t/
+**/v5/fundo_f/
+**/v5/poses.json
+**/v5/sombra.js
+**/v5/*.jpg
+**/v5/*.txt
+**/clipes5/
+**/final/
+**/previa/
+**/fonte/
+*.wav
+*.mp3
+*.blend1
+__pycache__/
