@@ -40,5 +40,7 @@ Gravações de tela usam o usuário fictício `aluno@linux`.
 2. Página própria (`site/nova-formula/`): é o link dos posts, porque mostra capa ao compartilhar.
 3. Release: anexar o MP4 e citar o vídeo no texto. Não mexer nos arquivos de instalação nem no `SHA256SUMS`.
 4. README nos dois idiomas, diário (`docs/JOURNAL.md`) e esta skill.
-5. Conferir no ar: o vídeo toca, a capa aparece, os links abrem.
+   Só trocar links de release, README e post depois que a página nova abrir. Em 30/12/2026 a fila do GitHub Actions parou por horas e os links deram 404.
+   Plano B que não depende da fila: vídeo abaixo de 20 MB em `site/media/`, aberto por `https://cdn.jsdelivr.net/gh/DATAdotPDF/kofterm@main/site/media/ARQUIVO.mp4`.
+5. Conferir no ar, sem login: o vídeo toca, a capa aparece, os links abrem.
 6. O post do LinkedIn fica escrito para o Pedro publicar.
