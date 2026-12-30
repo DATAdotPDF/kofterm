@@ -295,10 +295,11 @@ A dated record of how KofTerm was conceived and built. It complements the Git hi
 - The first fix made Ctrl+C throw away pasted lines that were waiting. That defect was real: on a Kali VM, the published 0.9.4 ran them even with 3 seconds between Ctrl+C and the next command. But it was not what had failed on GitHub.
 - The real cause came later. When a program in the background turned echo off just before the text was pasted, KofTerm took it for a password prompt and passed the lines to Bash, which ran the first one at once. The lines now wait for Enter.
 - A review found that, with a slow prompt, an Enter typed for another command ran pasted lines that had just come back. For one second, Enter now only shows a notice.
+- A team trying to break it on Kali found one more: when echo went off while the text was still arriving, in pieces, the first line ran in 16 of 68 tries. After the fix, 0 of 43. The same team pasted normally 260 times with no failure.
 - The release check found that each selftest left a folder in `/tmp`, in 0.9.4 too. It no longer does.
 
 ### What went wrong on the way
 - The first fix looked finished because CI passed. The same commit passed its first 4 CI runs and then failed 2 of the next 3, always in the same check. Without the repeats, 0.9.5 would have gone out with the defect still there.
 
 ### Checks
-- `kofterm selftest` has 49 checks. The [human test script](TESTE_HUMANO.md) has a new block, X.
+- `kofterm selftest` has 50 checks. The [human test script](TESTE_HUMANO.md) has a new block, X.

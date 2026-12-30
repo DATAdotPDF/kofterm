@@ -363,7 +363,8 @@ main() {
                         // terminal de fora fechou: avisa o bash como um terminal faria
                         kill(child.pid, Sys.SIGHUP)
                         running = false
-                    } else if (session.editing && !takenOver(session, child.master, promptEcho)) {
+                    } else if (session.editing && (keys.pasting || !takenOver(session, child.master, promptEcho))) {
+                        // no meio de uma colagem, o resto dela segue para o editor, mesmo com o teclado tomado
                         // ESC no fim da leitura: uma seta cortada ao meio (SSH) ou a tecla Esc
                         buffer.poke32(fds + 4L, Sys.POLLIN)
                         if (buffer.peek8(buf + n - 1L) == 27 && n < Loop.CHUNK && ppoll(fds, 1L, escWait, 0L) > 0) {

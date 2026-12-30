@@ -7,7 +7,7 @@ All notable changes to KofTerm are documented here. Dates are in DD/MM/YYYY.
 Please update from 0.9.4: pasted text could still run without your Enter, or after Ctrl+C, when a program in the background changed the keyboard settings.
 
 ### Security
-- When a program in the background had just turned off what you type on screen, the first of several pasted lines ran at once, without Enter. The lines now wait, and come back at the prompt when you press a key such as Enter
+- When a program in the background had just turned off what you type on screen, the first of several pasted lines ran at once, without Enter. The lines now wait, and come back at the prompt when you press a key such as Enter. The same goes for text that is still arriving at that moment
 - When a program took the keyboard while pasted text was waiting, pressing Ctrl+C and then typing another command could run that text. Ctrl+C now throws it away
 - When pasted lines come back at the prompt, an Enter pressed before you could see them no longer runs them. For one second, Enter only shows a notice
 
@@ -15,7 +15,7 @@ Please update from 0.9.4: pasted text could still run without your Enter, or aft
 - `kofterm selftest` no longer leaves a folder in `/tmp`
 
 ### Changed
-- `kofterm selftest` has 49 checks
+- `kofterm selftest` has 50 checks
 
 ### Known issues
 - If a program in the background turns off what you type on screen and you press another key before you paste several lines, they can still run without Enter. This is rare
